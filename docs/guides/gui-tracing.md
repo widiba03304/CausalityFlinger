@@ -5,6 +5,7 @@
 Logs that can be turned on and off with the `CausalityGUI` tag were added to the `android-15.0.0_r1` source.
 55 boundaries across 20 layers are instrumented. The full boundary list is in `instrumentation/probes.json`, and
 the source changes are in the 5 per-repository patches under `instrumentation/patches/`.
+How the layers connect and what each boundary takes in and emits is in [GUI layer graph and I/O](gui-layer-graph.md).
 
 | Layer | Boundaries and connection information recorded |
 | --- | --- |

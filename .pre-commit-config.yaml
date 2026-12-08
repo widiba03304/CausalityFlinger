@@ -1,0 +1,13 @@
+# Formats CausalityFlinger-owned Java only. AOSP and vendor trees are excluded.
+repos:
+  - repo: local
+    hooks:
+      - id: google-java-format
+        name: google-java-format (owned Java)
+        language: system
+        entry: scripts/format-java.sh
+        files: >-
+          ^(automation_bridge|system_app|benchmarks|instrumentation/java|trace_probe)/.*\.java$
+        exclude: /(build|gen)/
+        pass_filenames: true
+        types_or: [java]

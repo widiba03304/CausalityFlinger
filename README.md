@@ -64,8 +64,61 @@ Per-action validation scope and demo videos are summarized in the [action valida
 | `instrumentation/` | The AOSP instrumentation boundary list and per-repository patches |
 | `scripts/` | Tools that apply sources, run incremental builds and the emulator, and collect and analyze traces |
 | `trace_probe/`, `tests/` | Apps and tools that check the input and GUI path, and host regression tests |
-| `aosp/`, `aosp-out/`, `aosp-cache/` | The AOSP checkout, build output, and the preserved build cache |
+| `aosp/`, `aosp-out/`, `aosp-cache/` | The AOSP checkout, build output, and the preserved build cache (**gitignored**; not in this repo) |
 | `docs/` | Architecture, interface specifications, and operational guides |
+
+## AOSP checkout and instrumentation patches
+
+The full AOSP tree is **not** stored in this Git repo. Only the probe list, helper sources, and per-repository diffs live under `instrumentation/`. You sync AOSP locally under `aosp/<tag>/`, then apply the matching patch set. Patches are pinned to a specific tag and Git `base_commit` in each `manifest.json`; a different Android tag will not apply cleanly and must be ported first.
+
+| AOSP tag | Typical use | Patch directory | Probe list | Apply |
+| --- | --- | --- | --- | --- |
+| `android-15.0.0_r1` | x86_64 emulator | `instrumentation/patches/` (default) | `instrumentation/probes.json` | `python3 scripts/instrument-gui.py` |
+| `android-15.0.0_r34` | Pixel / husky AOSP (Android 15) | `instrumentation/patches/android-15.0.0_r34/` | `instrumentation/probes.json` | `--source` / `--patches` as below |
+| `android-16.0.0_r4` | ARM64 GSI (physical Pixel) | `instrumentation/patches/android-16.0.0_r4/` | `instrumentation/probes-android16.json` | `--source` / `--patches` as below |
+
+### 1. Sync AOSP for the chosen tag
+
+Initialize a checkout under `aosp/<tag>/` with the official tag (once), then sync. The default helper targets `android-15.0.0_r1` and needs `repo init` already done:
+
+```bash
+# Example: emulator source (Android 15 r1). Use the matching tag for r34 / r4.
+mkdir -p aosp/android-15.0.0_r1
+cd aosp/android-15.0.0_r1
+repo init -u https://android.googlesource.com/platform/manifest -b android-15.0.0_r1
+cd ../..
+python3 scripts/sync-aosp.py   # shallow sync for android-15.0.0_r1; needs ≥120 GiB free
+cat artifacts/aosp-sync-status.json   # wait until state: complete
+```
+
+For `android-15.0.0_r34` or `android-16.0.0_r4`, `repo init` / `repo sync` into `aosp/<tag>/` the same way (separate trees; do not retarget a tree mid-sync). See [AOSP build](docs/guides/aosp-build.md), [Pixel device](docs/guides/pixel-device.md), and [Android 16 GSI](docs/guides/android16-gsi.md).
+
+### 2. Apply the matching instrumentation patches
+
+```bash
+# Dry-run (no edits): checks base_commit, patch SHA-256, and whether git apply would succeed
+python3 scripts/instrument-gui.py --check \
+  --source aosp/android-15.0.0_r1 \
+  --patches instrumentation/patches
+
+# Apply once to a clean tree at the pinned commits
+python3 scripts/instrument-gui.py \
+  --source aosp/android-15.0.0_r1 \
+  --patches instrumentation/patches
+
+# r34 / Android 16 — use the versioned patch dir (do not reuse the r1 default patches)
+python3 scripts/instrument-gui.py \
+  --source aosp/android-15.0.0_r34 \
+  --patches instrumentation/patches/android-15.0.0_r34
+
+python3 scripts/instrument-gui.py \
+  --source aosp/android-16.0.0_r4 \
+  --patches instrumentation/patches/android-16.0.0_r4
+```
+
+`instrument-gui.py` refuses to apply if the AOSP repo HEAD is not the pinned `base_commit`, if the patch checksum differs, if the tree is already instrumented, or if the patch conflicts. After local probe edits, re-export with `python3 scripts/export-gui-patches.py` (and the matching `--source` / destination) so only the diffs are committed back here. Verify with `python3 scripts/instrument-gui.py --verify --source … --patches …`.
+
+Then build with the existing incremental flow (`bash scripts/start-aosp-build.sh emulator` or the husky/GSI variants). Trace details and logcat enablement: [GUI instrumentation](docs/guides/gui-tracing.md).
 
 Installation and validation of an [Android 16 ARM64 GSI](docs/guides/android16-gsi.md) that keeps the existing vendor, kernel, bootloader, and modem are complete on the physical Pixel 8 Pro. Userdata was wiped on the first install. After a normal boot, the last revised image of the same version was applied while keeping data. The incremental build cache is also kept.
 

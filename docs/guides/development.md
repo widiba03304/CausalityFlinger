@@ -59,6 +59,19 @@ References: [Android emulator CLI](https://developer.android.com/studio/run/emul
 [AVD Manager](https://developer.android.com/tools/avdmanager),
 [Flutter SDK archive](https://docs.flutter.dev/install/archive).
 
+## Java formatting
+
+Owned Java under `automation_bridge/`, `system_app/`, `benchmarks/`, `instrumentation/java/`, and `trace_probe/` uses Google Java Format. AOSP trees are not formatted.
+
+```bash
+pip install pre-commit
+pre-commit install
+pre-commit run google-java-format --all-files   # optional full pass
+./scripts/format-java.sh                        # same formatter without git
+```
+
+`pre-commit` runs the formatter on staged owned `*.java` files before each commit.
+
 ## Downloaded AOSP system image
 
 `downloads/aosp/x86_64-35_r02.zip` is the
@@ -70,3 +83,16 @@ It is different from firmware for a physical Pixel 8 Pro, and it does not mean t
 The download source, repository checksum, and verification result are
 recorded in `downloads/aosp/image-info.json`.
 Only the ZIP was downloaded; the system image of the existing AVD was not changed.
+
+## Java formatting
+
+Owned Java under `automation_bridge/`, `system_app/`, `benchmarks/`, `instrumentation/java/`, and `trace_probe/` uses Google Java Format. AOSP trees are not formatted.
+
+```bash
+pip install pre-commit
+pre-commit install
+pre-commit run google-java-format --all-files   # optional full pass
+./scripts/format-java.sh                        # same formatter without git
+```
+
+`pre-commit` runs the formatter on staged owned `*.java` files before each commit.

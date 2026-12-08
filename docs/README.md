@@ -34,6 +34,7 @@ The v1 documents are the target contract. The [OpenRouter settings app](guides/a
 | [AOSP build](guides/aosp-build.md) | Source, incremental build, cache preservation, and existing validation records |
 | [Physical Pixel](guides/pixel-device.md) | Device image, drivers, and flash procedure |
 | [GUI instrumentation](guides/gui-tracing.md) | Current logs, collection, feedback, and staged validation records |
+| [GUI layer graph and I/O](guides/gui-layer-graph.md) | How the 20 layers connect, correlation keys, and per-layer inputs/outputs |
 | [Flutter sample](guides/flutter-sample.md) | Sample purpose and Flutter references |
 
 Document bodies are maintained under this docs/ tree. READMEs the project maintains remain guides that link to those documents.

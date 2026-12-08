@@ -1,0 +1,20 @@
+{
+  "protocol_version": "1.0",
+  "request_id": "request-action-001",
+  "context": {
+    "task_id": "task-001",
+    "session_id": "session-001",
+    "user_id": 0,
+    "display_id": 0,
+    "boot_id": "boot-001"
+  },
+  "timeout_ms": 10000,
+  "action_id": "action-001",
+  "observation_id": "obs-001",
+  "target_window_id": "window-001",
+  "target_fingerprint": "893bd278f3ad07cb6e2692e24569cde556cf6af9f16502baf2f70624c66ff147",
+  "action": {
+    "type": "CLICK_ELEMENT",
+    "element_id": "element-apply"
+  }
+}

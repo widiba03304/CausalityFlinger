@@ -1,0 +1,21 @@
+{
+  "protocol_version": "1.0",
+  "request_id": "request-capture-001",
+  "context": {
+    "task_id": "task-001",
+    "session_id": "session-001",
+    "user_id": 0,
+    "display_id": 0,
+    "boot_id": "boot-001"
+  },
+  "timeout_ms": 10000,
+  "observation_id": "obs-001",
+  "parts": [
+    "SCREENSHOT",
+    "UI_TREE",
+    "WINDOW_STATE"
+  ],
+  "max_ui_nodes": 2048,
+  "max_image_width": 4096,
+  "max_image_height": 4096
+}

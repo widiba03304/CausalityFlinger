@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "run_id": "gemma-baseline-20261130",
+  "policy": "unmodified production Java LocalPrompt/StepDecision, host evaluation runner, LiteRT-LM production generation settings",
+  "supported_actions": [
+    "CLICK_ELEMENT",
+    "SCROLL_DOWN",
+    "SCROLL_UP",
+    "DONE",
+    "STOP"
+  ],
+  "input_mode": "accessibility_text_only",
+  "androidworld": {
+    "seed": 30,
+    "instances_per_task": 1,
+    "step_budget": "official 10 * task.complexity",
+    "start_on_home_screen": true,
+    "tasks": [
+      "AudioRecorderRecordAudio",
+      "CameraTakePhoto",
+      "ClockStopWatchRunning",
+      "ClockTimerEntry",
+      "ContactsAddContact",
+      "MarkorCreateNote",
+      "MarkorDeleteNote",
+      "OpenAppTaskEval",
+      "SystemBluetoothTurnOff",
+      "SystemBrightnessMax",
+      "SystemWifiTurnOn",
+      "TurnOffWifiAndTurnOnBluetooth"
+    ]
+  },
+  "androidcontrol": {
+    "split": "test",
+    "episodes": 20,
+    "selection": "first 20 matching episodes in pinned shard order, fixed before inference",
+    "instruction_levels": [
+      "high",
+      "low"
+    ],
+    "history": "ground_truth_teacher_forced, last 8 actions",
+    "score": "action type + arguments; click inside smallest visible actionable GT-containing bbox, plus back/open_app equivalences; custom implementation of paper D.3"
+  },
+  "inference": {
+    "runtime": "litert-lm-api==0.18.1",
+    "backend": "NVIDIA WebGPU/Vulkan",
+    "allowed_host_gpus": [
+      6,
+      7
+    ],
+    "selected_host_gpu": 7,
+    "max_context_tokens": 2048,
+    "max_output_tokens": 48,
+    "thinking_budget": 0,
+    "speculative_decoding": false,
+    "constrained_decoding": "off; one regex retry on invalid decision",
+    "sampler": {
+      "top_k": 1,
+      "top_p": 1.0,
+      "temperature": 0.0,
+      "seed": 0
+    }
+  }
+}

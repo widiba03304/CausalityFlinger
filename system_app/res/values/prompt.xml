@@ -1,0 +1,29 @@
+<resources>
+    <string name="prompt_title">Ask your agent</string>
+    <string name="prompt_subtitle">Your request on the screen you were using.</string>
+    <string name="prompt_hint">For example: Open Network &amp; internet</string>
+    <string name="prompt_ready">Your screen is sent to the selected model only when you run.</string>
+    <string name="prompt_close">Close</string>
+    <string name="prompt_stop">Stop</string>
+    <string name="prompt_send">Run</string>
+    <string name="prompt_empty">Enter a request.</string>
+    <string name="prompt_configure">Choose an on-device GGUF model, or configure an OpenRouter API key and image model first.</string>
+    <string name="prompt_working">Choosing an action…</string>
+    <string name="prompt_observing">Checking the current screen…</string>
+    <string name="prompt_executing">Performing the selected action…</string>
+    <string name="prompt_completed">Action delivered. Check the result on screen.</string>
+    <string name="prompt_cancelled">Request stopped.</string>
+    <string name="prompt_failed">Could not perform the action. Check Agent Settings and try again.</string>
+    <string name="prompt_no_target">Open the app you want to control, then try again.</string>
+    <string name="prompt_channel">Agent requests</string>
+    <item type="id" name="prompt_input" />
+    <item type="id" name="prompt_status" />
+    <item type="id" name="prompt_stop" />
+    <item type="id" name="prompt_send" />
+    <string name="prompt_brand">Agent</string>
+    <string name="prompt_modal_hint">What can I do for you?</string>
+    <string name="prompt_modal_scope">Your task, right here.</string>
+    <item type="id" name="prompt_panel" />
+    <item type="id" name="prompt_answer" />
+    <item type="id" name="prompt_close" />
+</resources>

@@ -1,0 +1,24 @@
+{
+  "protocol_version": "1.0",
+  "inference_id": "inference-001",
+  "observation_id": "obs-001",
+  "backend_id": "cloud-main",
+  "decision": {
+    "kind": "ACT",
+    "action": {
+      "type": "CLICK_ELEMENT",
+      "element_id": "element-apply"
+    },
+    "expected_effect": [
+      {
+        "kind": "MATCH",
+        "package": "com.example.guitraceprobe",
+        "resource_id": "android:id/text1",
+        "text": "applied",
+        "content_desc": "probe_status",
+        "checked": null,
+        "selected": null
+      }
+    ]
+  }
+}

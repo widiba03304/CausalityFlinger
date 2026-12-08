@@ -1,0 +1,31 @@
+diff --git a/target/product/aosp_arm64.mk b/target/product/aosp_arm64.mk
+index 5052404..6534a56 100644
+--- a/target/product/aosp_arm64.mk
++++ b/target/product/aosp_arm64.mk
+@@ -78,3 +78,6 @@ PRODUCT_BRAND := Android
+ PRODUCT_MODEL := AOSP on ARM64
+ 
+ PRODUCT_NO_BIONIC_PAGE_SIZE_MACRO := true
++
++# CausalityFlinger system settings app.
++$(call inherit-product, packages/apps/CausalityAgent/product.mk)
+diff --git a/target/product/gsi/Android.bp b/target/product/gsi/Android.bp
+index 3fa6e76..99afe3a 100644
+--- a/target/product/gsi/Android.bp
++++ b/target/product/gsi/Android.bp
+@@ -178,6 +178,15 @@ android_system_image {
+     name: "aosp_system_image",
+     defaults: ["android_gsi_defaults"],
+     deps: [
++    // BEGIN CausalityFlinger GSI dependencies
++        "CausalityAgent",
++        "CausalityAutomationBridge",
++        "CausalityAgentPowerShortcut",
++        "CausalityAgentPowerEntry",
++        "causality-agent-privapp-permissions",
++        "causality_adb_keys",
++    // END CausalityFlinger GSI dependencies
++
+         // handheld_system_ext
+         "AccessibilityMenu",
+         "WallpaperCropper",

@@ -1,0 +1,28 @@
+{
+  "protocol_version": "1.0",
+  "request_id": "request-task-001",
+  "context": {
+    "task_id": null,
+    "session_id": null,
+    "user_id": 0,
+    "display_id": 0,
+    "boot_id": "boot-001"
+  },
+  "timeout_ms": 300000,
+  "goal": "Apply the sample text",
+  "success_conditions": [
+    {
+      "kind": "MATCH",
+      "package": "com.example.guitraceprobe",
+      "resource_id": "android:id/text1",
+      "text": "applied",
+      "content_desc": "probe_status",
+      "checked": null,
+      "selected": null
+    }
+  ],
+  "allowed_packages": [
+    "com.example.guitraceprobe"
+  ],
+  "backend_policy": "CLOUD_ONLY"
+}

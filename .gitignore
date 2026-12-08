@@ -1,0 +1,51 @@
+# OS / editor
+.DS_Store
+.idea/
+*.swp
+*~
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Core dumps
+core
+core.*
+
+# AOSP checkout, build outputs, emulator runtime
+aosp/
+aosp-out/
+aosp-cache/
+aosp-runtime/
+.tools/
+
+# Local downloads (models, images, drivers)
+downloads/
+
+# Run outputs, demos, caches (multi-GB)
+artifacts/
+
+# Vendor checkouts / local native deps
+third_party/llama.cpp/
+third_party/OpenCL-Headers/
+system_app/deps/
+system_app/local/
+
+# App build outputs
+trace_probe/build/
+system_app/build/
+automation_bridge/build/
+
+# Paper build products
+paper/*.pdf
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.synctex.gz
+paper/*.fls
+paper/*.fdb_latexmk

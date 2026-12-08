@@ -1,0 +1,11 @@
+**/.git
+**/.dart_tool
+**/build
+artifacts
+downloads
+aosp
+.tools
+aosp-out
+aosp-cache
+aosp-runtime
+trace_probe/build

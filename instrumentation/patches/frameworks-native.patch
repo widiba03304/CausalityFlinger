@@ -1,0 +1,786 @@
+diff --git a/libs/gui/BufferQueueConsumer.cpp b/libs/gui/BufferQueueConsumer.cpp
+index 11f5174..e88baff 100644
+--- a/libs/gui/BufferQueueConsumer.cpp
++++ b/libs/gui/BufferQueueConsumer.cpp
+@@ -14,6 +14,7 @@
+  * limitations under the License.
+  */
+ 
++#include <log/CausalityGuiTrace.h>
+ #include <inttypes.h>
+ #include <pwd.h>
+ #include <sys/types.h>
+@@ -77,6 +78,9 @@ BufferQueueConsumer::~BufferQueueConsumer() {}
+ 
+ status_t BufferQueueConsumer::acquireBuffer(BufferItem* outBuffer,
+         nsecs_t expectedPresent, uint64_t maxFrameNumber) {
++    // CausalityGUI: opt-in CPU boundary; no scheduling changes.
++    ::android::causality::GuiTraceScope cgTrace("BufferQueue", "acquire", "queue", static_cast<int64_t>(mCore->mUniqueId), expectedPresent);
++
+     ATRACE_CALL();
+ 
+     int numDroppedBuffers = 0;
+@@ -310,6 +314,8 @@ status_t BufferQueueConsumer::acquireBuffer(BufferItem* outBuffer,
+         }
+     }
+ 
++    cgTrace.output(outBuffer->mFrameNumber);
++    cgTrace.result(NO_ERROR);
+     return NO_ERROR;
+ }
+ 
+diff --git a/libs/gui/BufferQueueProducer.cpp b/libs/gui/BufferQueueProducer.cpp
+index 69345a9..e11f1b3 100644
+--- a/libs/gui/BufferQueueProducer.cpp
++++ b/libs/gui/BufferQueueProducer.cpp
+@@ -14,6 +14,7 @@
+  * limitations under the License.
+  */
+ 
++#include <log/CausalityGuiTrace.h>
+ #include <inttypes.h>
+ 
+ #define LOG_TAG "BufferQueueProducer"
+@@ -882,6 +883,9 @@ status_t BufferQueueProducer::attachBuffer(int* outSlot,
+ 
+ status_t BufferQueueProducer::queueBuffer(int slot,
+         const QueueBufferInput &input, QueueBufferOutput *output) {
++    // CausalityGUI: opt-in CPU boundary; no scheduling changes.
++    ::android::causality::GuiTraceScope cgTrace("BufferQueue", "queue", "queue", static_cast<int64_t>(mCore->mUniqueId), slot);
++
+     ATRACE_CALL();
+     ATRACE_BUFFER_INDEX(slot);
+ 
+@@ -1149,6 +1153,8 @@ status_t BufferQueueProducer::queueBuffer(int slot,
+         lastQueuedFence->waitForever("Throttling EGL Production");
+     }
+ 
++    cgTrace.output(item.mFrameNumber);
++    cgTrace.result(NO_ERROR);
+     return NO_ERROR;
+ }
+ 
+diff --git a/libs/gui/Surface.cpp b/libs/gui/Surface.cpp
+index 87fd448..f77f2d1 100644
+--- a/libs/gui/Surface.cpp
++++ b/libs/gui/Surface.cpp
+@@ -18,6 +18,7 @@
+ #define ATRACE_TAG ATRACE_TAG_GRAPHICS
+ //#define LOG_NDEBUG 0
+ 
++#include <log/CausalityGuiTrace.h>
+ #include <gui/Surface.h>
+ 
+ #include <condition_variable>
+@@ -1122,6 +1123,9 @@ int Surface::queueBuffer(android_native_buffer_t* buffer, int fenceFd) {
+     ATRACE_CALL();
+     ALOGV("Surface::queueBuffer");
+     Mutex::Autolock lock(mMutex);
++    // CausalityGUI: opt-in CPU boundary; no scheduling changes.
++    ::android::causality::GuiTraceScope cgTrace("Surface", "queueBuffer", "frame", mNextFrameNumber, fenceFd);
++
+ 
+     int i = getSlotFromBufferLocked(buffer);
+     if (i < 0) {
+@@ -1152,6 +1156,8 @@ int Surface::queueBuffer(android_native_buffer_t* buffer, int fenceFd) {
+     }
+ 
+     onBufferQueuedLocked(i, fence, output);
++    cgTrace.result(err);
++    cgTrace.output(mLastFrameNumber);
+     return err;
+ }
+ 
+diff --git a/libs/gui/SurfaceComposerClient.cpp b/libs/gui/SurfaceComposerClient.cpp
+index af91bb3..5f017bd 100644
+--- a/libs/gui/SurfaceComposerClient.cpp
++++ b/libs/gui/SurfaceComposerClient.cpp
+@@ -16,6 +16,7 @@
+ 
+ #define LOG_TAG "SurfaceComposerClient"
+ 
++#include <log/CausalityGuiTrace.h>
+ #include <semaphore.h>
+ #include <stdint.h>
+ #include <sys/types.h>
+@@ -1161,6 +1162,9 @@ private:
+ };
+ 
+ status_t SurfaceComposerClient::Transaction::apply(bool synchronous, bool oneWay) {
++    // CausalityGUI: opt-in CPU boundary; no scheduling changes.
++    ::android::causality::GuiTraceScope cgTrace("SurfaceControl", "apply", "transaction", static_cast<int64_t>(mId), mComposerStates.size());
++
+     if (mStatus != NO_ERROR) {
+         return mStatus;
+     }
+@@ -1249,6 +1253,7 @@ status_t SurfaceComposerClient::Transaction::apply(bool synchronous, bool oneWay
+     }
+ 
+     mStatus = NO_ERROR;
++    cgTrace.result(NO_ERROR);
+     return NO_ERROR;
+ }
+ 
+@@ -1703,6 +1708,9 @@ SurfaceComposerClient::Transaction& SurfaceComposerClient::Transaction::setBuffe
+         const sp<SurfaceControl>& sc, const sp<GraphicBuffer>& buffer,
+         const std::optional<sp<Fence>>& fence, const std::optional<uint64_t>& optFrameNumber,
+         uint32_t producerId, ReleaseBufferCallback callback, nsecs_t dequeueTime) {
++    // CausalityGUI: opt-in CPU boundary; no scheduling changes.
++    ::android::causality::GuiTraceScope cgTrace("SurfaceControl", "setBuffer", "transaction", static_cast<int64_t>(mId), producerId);
++
+     layer_state_t* s = getLayerState(sc);
+     if (!s) {
+         mStatus = BAD_INDEX;
+@@ -1716,6 +1724,9 @@ SurfaceComposerClient::Transaction& SurfaceComposerClient::Transaction::setBuffe
+     if (buffer) {
+         uint64_t frameNumber = sc->resolveFrameNumber(optFrameNumber);
+         bufferData->frameNumber = frameNumber;
++        cgTrace.output(frameNumber);
++        cgTrace.note("buffer_id=%" PRIu64 " layer_id=%d producer_id=%u", buffer->getId(),
++                sc->getLayerId(), producerId);
+         bufferData->producerId = producerId;
+         bufferData->flags |= BufferData::BufferDataChange::frameNumberChanged;
+         bufferData->dequeueTime = dequeueTime;
+@@ -1746,6 +1757,7 @@ SurfaceComposerClient::Transaction& SurfaceComposerClient::Transaction::setBuffe
+                                        const std::vector<SurfaceControlStats>&) {},
+                                     nullptr);
+ 
++    cgTrace.result(NO_ERROR);
+     mMayContainBuffer = true;
+     return *this;
+ }
+diff --git a/libs/renderengine/skia/SkiaRenderEngine.cpp b/libs/renderengine/skia/SkiaRenderEngine.cpp
+index e62640e..f16ece2 100644
+--- a/libs/renderengine/skia/SkiaRenderEngine.cpp
++++ b/libs/renderengine/skia/SkiaRenderEngine.cpp
+@@ -18,6 +18,7 @@
+ #define LOG_TAG "RenderEngine"
+ #define ATRACE_TAG ATRACE_TAG_GRAPHICS
+ 
++#include <log/CausalityGuiTrace.h>
+ #include "SkiaRenderEngine.h"
+ 
+ #include <GrBackendSemaphore.h>
+@@ -683,12 +684,26 @@ void SkiaRenderEngine::drawLayersInternal(
+         const std::shared_ptr<std::promise<FenceResult>>&& resultPromise,
+         const DisplaySettings& display, const std::vector<LayerSettings>& layers,
+         const std::shared_ptr<ExternalTexture>& buffer, base::unique_fd&& bufferFence) {
++    // CausalityGUI: opt-in CPU boundary; no scheduling changes.
++    ::android::causality::GuiTraceScope cgTrace("RenderEngine", "submitLayers", "buffer", buffer && buffer->getBuffer() ? static_cast<int64_t>(buffer->getBuffer()->getId()) : 0, layers.size());
++
+     ATRACE_FORMAT("%s for %s", __func__, display.namePlusId.c_str());
+ 
++
++    if (cgTrace.enabled()) {
++        for (size_t i = 0; i < layers.size(); ++i) {
++            if (layers[i].source.buffer.buffer) {
++                cgTrace.note("input_index=%zu input_buffer_id=%" PRIu64, i,
++                        layers[i].source.buffer.buffer->getBuffer()->getId());
++            }
++        }
++    }
++
+     std::lock_guard<std::mutex> lock(mRenderingMutex);
+ 
+     if (buffer == nullptr) {
+         ALOGE("No output buffer provided. Aborting GPU composition.");
++        cgTrace.result(BAD_VALUE);
+         resultPromise->set_value(base::unexpected(BAD_VALUE));
+         return;
+     }
+@@ -712,6 +727,7 @@ void SkiaRenderEngine::drawLayersInternal(
+     SkCanvas* dstCanvas = mCapture->tryCapture(dstSurface.get());
+     if (dstCanvas == nullptr) {
+         ALOGE("Cannot acquire canvas from Skia.");
++        cgTrace.result(BAD_VALUE);
+         resultPromise->set_value(base::unexpected(BAD_VALUE));
+         return;
+     }
+@@ -1171,6 +1187,8 @@ void SkiaRenderEngine::drawLayersInternal(
+         static gui::FenceMonitor sMonitor("RE Completion");
+         sMonitor.queueFence(drawFence);
+     }
++    cgTrace.note("gpu_fence_fd=%d completion=asynchronous", drawFence->get());
++    cgTrace.result(0);
+     resultPromise->set_value(std::move(drawFence));
+ }
+ 
+diff --git a/services/inputflinger/dispatcher/InputDispatcher.cpp b/services/inputflinger/dispatcher/InputDispatcher.cpp
+index a76271d..3d4d3c1 100644
+--- a/services/inputflinger/dispatcher/InputDispatcher.cpp
++++ b/services/inputflinger/dispatcher/InputDispatcher.cpp
+@@ -19,6 +19,7 @@
+ 
+ #define LOG_NDEBUG 1
+ 
++#include <log/CausalityGuiTrace.h>
+ #include <android-base/chrono_utils.h>
+ #include <android-base/logging.h>
+ #include <android-base/properties.h>
+@@ -176,6 +177,22 @@ static std::string uidString(const gui::Uid& uid) {
+     return uid.toString();
+ }
+ 
++// CausalityGUI strings are bounded UTF-8 bytes encoded as hex: whitespace in a
++// window title/package/reason must not create fake key=value fields in the log.
++static std::string causalityTraceHex(const std::string& value) {
++    if (value.empty()) return "-";
++    constexpr char digits[] = "0123456789abcdef";
++    const size_t size = value.size() < 96 ? value.size() : 96;
++    std::string encoded;
++    encoded.reserve(size * 2);
++    for (size_t i = 0; i < size; i++) {
++        const auto c = static_cast<unsigned char>(value[i]);
++        encoded.push_back(digits[c >> 4]);
++        encoded.push_back(digits[c & 15]);
++    }
++    return encoded;
++}
++
+ Result<void> checkKeyAction(int32_t action) {
+     switch (action) {
+         case AKEY_EVENT_ACTION_DOWN:
+@@ -1483,6 +1500,14 @@ std::vector<sp<WindowInfoHandle>> InputDispatcher::findTouchedSpyWindowsAtLocked
+ }
+ 
+ void InputDispatcher::dropInboundEventLocked(const EventEntry& entry, DropReason dropReason) {
++    // CausalityGUI: actual dispatcher drop decisions, including injected inputs.
++    ::android::causality::GuiTraceScope cgDrop("InputDispatcher", "drop", "event", entry.id,
++                                             static_cast<int32_t>(dropReason));
++    if (cgDrop.enabled()) {
++        cgDrop.note("drop_reason=%d event_type=%d event_time_ns=%" PRId64 " injected=%d",
++                    static_cast<int32_t>(dropReason), static_cast<int32_t>(entry.type),
++                    entry.eventTime, entry.isInjected());
++    }
+     const char* reason;
+     switch (dropReason) {
+         case DropReason::POLICY:
+@@ -1518,6 +1543,11 @@ void InputDispatcher::dropInboundEventLocked(const EventEntry& entry, DropReason
+         }
+     }
+ 
++    if (cgDrop.enabled()) {
++        cgDrop.note("reason_hex=%s reason_truncated=%d", causalityTraceHex(reason).c_str(),
++                    std::char_traits<char>::length(reason) > 96);
++    }
++
+     switch (entry.type) {
+         case EventEntry::Type::KEY: {
+             const KeyEntry& keyEntry = static_cast<const KeyEntry&>(entry);
+@@ -3799,9 +3829,39 @@ void InputDispatcher::startDispatchCycleLocked(nsecs_t currentTime,
+         // Publish the event.
+         status_t status;
+         const EventEntry& eventEntry = *(dispatchEntry->eventEntry);
++        // CausalityGUI: publish result, event ID and transport sequence.
++        ::android::causality::GuiTraceScope cgTrace("InputDispatcher", "publish", "event",
++                eventEntry.id, dispatchEntry->seq);
++        if (cgTrace.enabled()) {
++            const sp<WindowInfoHandle> target = getWindowHandleLocked(connection->getToken());
++            cgTrace.note("event_type=%d injected=%d monitor=%d foreground=%d target_known=%d",
++                         static_cast<int32_t>(eventEntry.type), eventEntry.isInjected(),
++                         connection->monitor, dispatchEntry->hasForegroundTarget(), target != nullptr);
++            if (target != nullptr) {
++                const WindowInfo& info = *target->getInfo();
++                cgTrace.note("window_id=%d target_pid=%d target_uid=%" PRId64 " display_id=%d "
++                             "window_left=%d window_top=%d window_right=%d window_bottom=%d",
++                             info.id, info.ownerPid.val(), static_cast<int64_t>(info.ownerUid.val()),
++                             info.displayId.val(), info.frame.left, info.frame.top,
++                             info.frame.right, info.frame.bottom);
++                cgTrace.note("window_name_hex=%s package_hex=%s name_truncated=%d package_truncated=%d",
++                             causalityTraceHex(info.name).c_str(),
++                             causalityTraceHex(info.packageName).c_str(),
++                             info.name.size() > 96, info.packageName.size() > 96);
++            }
++            const std::string channel = connection->getInputChannelName();
++            cgTrace.note("channel_hex=%s channel_truncated=%d", causalityTraceHex(channel).c_str(),
++                         channel.size() > 96);
++        }
+         switch (eventEntry.type) {
+             case EventEntry::Type::KEY: {
+                 const KeyEntry& keyEntry = static_cast<const KeyEntry&>(eventEntry);
++                if (cgTrace.enabled()) {
++                    cgTrace.note("action=%d key_code=%d repeat_count=%d source=%u display_id=%d "
++                                 "event_time_ns=%" PRId64,
++                                 keyEntry.action, keyEntry.keyCode, keyEntry.repeatCount,
++                                 keyEntry.source, keyEntry.displayId.val(), keyEntry.eventTime);
++                }
+                 std::array<uint8_t, 32> hmac = getSignature(keyEntry, *dispatchEntry);
+                 if (DEBUG_OUTBOUND_EVENT_DETAILS) {
+                     LOG(INFO) << "Publishing " << *dispatchEntry << " to "
+@@ -3830,6 +3890,19 @@ void InputDispatcher::startDispatchCycleLocked(nsecs_t currentTime,
+                               << connection->getInputChannelName();
+                 }
+                 const MotionEntry& motionEntry = static_cast<const MotionEntry&>(eventEntry);
++                if (cgTrace.enabled()) {
++                    cgTrace.note("action=%d source=%u display_id=%d pointers=%zu event_time_ns=%" PRId64,
++                                 motionEntry.action, motionEntry.source, motionEntry.displayId.val(),
++                                 motionEntry.getPointerCount(), motionEntry.eventTime);
++                    for (uint32_t i = 0; i < motionEntry.getPointerCount(); ++i) {
++                        cgTrace.note("pointer_index=%u pointer_id=%d coord_space=dispatcher_entry "
++                                     "entry_x=%f entry_y=%f pressure=%f",
++                                     i, motionEntry.pointerProperties[i].id,
++                                     motionEntry.pointerCoords[i].getAxisValue(AMOTION_EVENT_AXIS_X),
++                                     motionEntry.pointerCoords[i].getAxisValue(AMOTION_EVENT_AXIS_Y),
++                                     motionEntry.pointerCoords[i].getAxisValue(AMOTION_EVENT_AXIS_PRESSURE));
++                    }
++                }
+                 status = publishMotionEvent(*connection, *dispatchEntry);
+                 if (mTracer) {
+                     ensureEventTraced(motionEntry);
+@@ -3884,6 +3957,8 @@ void InputDispatcher::startDispatchCycleLocked(nsecs_t currentTime,
+             }
+         }
+ 
++        cgTrace.result(status);
++
+         // Check the result.
+         if (status) {
+             if (status == WOULD_BLOCK) {
+@@ -4381,6 +4456,10 @@ void InputDispatcher::synthesizePointerDownEventsForConnectionLocked(
+ std::unique_ptr<MotionEntry> InputDispatcher::splitMotionEvent(
+         const MotionEntry& originalMotionEntry, std::bitset<MAX_POINTER_ID + 1> pointerIds,
+         nsecs_t splitDownTime) {
++    // CausalityGUI: a split changes the event ID, so preserve the parent -> child link.
++    ::android::causality::GuiTraceScope cgSplit("InputDispatcher", "splitMotion", "event",
++                                              originalMotionEntry.id,
++                                              originalMotionEntry.getPointerCount());
+     const auto& [action, pointerProperties, pointerCoords] =
+             MotionEvent::split(originalMotionEntry.action, originalMotionEntry.flags,
+                                /*historySize=*/0, originalMotionEntry.pointerProperties,
+@@ -4397,6 +4476,8 @@ std::unique_ptr<MotionEntry> InputDispatcher::splitMotionEvent(
+               "a broken sequence of pointer ids from the input device: %s",
+               pointerCoords.size(), pointerIds.count(),
+               originalMotionEntry.getDescription().c_str());
++        cgSplit.note("split_valid=0 reason=pointer_count_mismatch expected_pointers=%zu "
++                     "actual_pointers=%zu", pointerIds.count(), pointerCoords.size());
+         return nullptr;
+     }
+ 
+@@ -4435,6 +4516,9 @@ std::unique_ptr<MotionEntry> InputDispatcher::splitMotionEvent(
+                 mTracer->traceDerivedEvent(*splitMotionEntry, *originalMotionEntry.traceTracker);
+     }
+ 
++    cgSplit.output(newId);
++    cgSplit.note("split_valid=1 parent_event_id=%d child_event_id=%d action=%d pointers=%zu",
++                 originalMotionEntry.id, newId, action, pointerCoords.size());
+     return splitMotionEntry;
+ }
+ 
+@@ -4463,6 +4547,9 @@ void InputDispatcher::notifyConfigurationChanged(const NotifyConfigurationChange
+ }
+ 
+ void InputDispatcher::notifyKey(const NotifyKeyArgs& args) {
++    // CausalityGUI: opt-in CPU boundary; no scheduling changes.
++    ::android::causality::GuiTraceScope cgTrace("InputDispatcher", "notifyKey", "event", args.id, args.eventTime);
++
+     ALOGD_IF(debugInboundEventDetails(),
+              "notifyKey - id=%" PRIx32 ", eventTime=%" PRId64
+              ", deviceId=%d, source=%s, displayId=%s, policyFlags=0x%x, action=%s, flags=0x%x, "
+@@ -4538,6 +4625,7 @@ void InputDispatcher::notifyKey(const NotifyKeyArgs& args) {
+     if (needWake) {
+         mLooper->wake();
+     }
++    cgTrace.result(0);
+ }
+ 
+ bool InputDispatcher::shouldSendKeyToInputFilterLocked(const NotifyKeyArgs& args) {
+@@ -4545,6 +4633,9 @@ bool InputDispatcher::shouldSendKeyToInputFilterLocked(const NotifyKeyArgs& args
+ }
+ 
+ void InputDispatcher::notifyMotion(const NotifyMotionArgs& args) {
++    // CausalityGUI: opt-in CPU boundary; no scheduling changes.
++    ::android::causality::GuiTraceScope cgTrace("InputDispatcher", "notifyMotion", "event", args.id, args.eventTime);
++
+     if (debugInboundEventDetails()) {
+         ALOGD("notifyMotion - id=%" PRIx32 " eventTime=%" PRId64 ", deviceId=%d, source=%s, "
+               "displayId=%s, policyFlags=0x%x, "
+@@ -4677,6 +4768,7 @@ void InputDispatcher::notifyMotion(const NotifyMotionArgs& args) {
+     if (needWake) {
+         mLooper->wake();
+     }
++    cgTrace.result(0);
+ }
+ 
+ void InputDispatcher::notifySensor(const NotifySensorArgs& args) {
+@@ -4779,9 +4871,22 @@ InputEventInjectionResult InputDispatcher::injectInputEvent(const InputEvent* ev
+                                                             InputEventInjectionSync syncMode,
+                                                             std::chrono::milliseconds timeout,
+                                                             uint32_t policyFlags) {
++    // CausalityGUI: adb/UI automation injection bypasses InputReader.
++    ::android::causality::GuiTraceScope cgInject("InputDispatcher", "inject", "event", event->getId(),
++                                               static_cast<int32_t>(syncMode));
++    if (cgInject.enabled()) {
++        cgInject.note("event_type=%d device_id=%d source=%u display_id=%d sync_mode=%d "
++                      "timeout_ms=%" PRId64 " target_uid_known=%d target_uid=%" PRId64,
++                      static_cast<int32_t>(event->getType()), event->getDeviceId(), event->getSource(),
++                      event->getDisplayId().val(), static_cast<int32_t>(syncMode),
++                      static_cast<int64_t>(timeout.count()), targetUid.has_value(),
++                      targetUid ? static_cast<int64_t>(targetUid->val()) : -1);
++    }
+     Result<void> eventValidation = validateInputEvent(*event);
+     if (!eventValidation.ok()) {
+         LOG(INFO) << "Injection failed: invalid event: " << eventValidation.error();
++        cgInject.note("injection_reason=invalid_event");
++        cgInject.result(static_cast<int32_t>(InputEventInjectionResult::FAILED));
+         return InputEventInjectionResult::FAILED;
+     }
+ 
+@@ -4813,6 +4918,11 @@ InputEventInjectionResult InputDispatcher::injectInputEvent(const InputEvent* ev
+     switch (event->getType()) {
+         case InputEventType::KEY: {
+             const KeyEvent& incomingKey = static_cast<const KeyEvent&>(*event);
++            if (cgInject.enabled()) {
++                cgInject.note("action=%d key_code=%d repeat_count=%d event_time_ns=%" PRId64,
++                              incomingKey.getAction(), incomingKey.getKeyCode(),
++                              incomingKey.getRepeatCount(), incomingKey.getEventTime());
++            }
+             const int32_t action = incomingKey.getAction();
+             int32_t flags = incomingKey.getFlags();
+             if (policyFlags & POLICY_FLAG_INJECTED_FROM_ACCESSIBILITY) {
+@@ -4857,6 +4967,17 @@ InputEventInjectionResult InputDispatcher::injectInputEvent(const InputEvent* ev
+ 
+         case InputEventType::MOTION: {
+             const MotionEvent& motionEvent = static_cast<const MotionEvent&>(*event);
++            if (cgInject.enabled()) {
++                cgInject.note("action=%d pointers=%zu history_size=%zu event_time_ns=%" PRId64,
++                              motionEvent.getAction(), motionEvent.getPointerCount(),
++                              motionEvent.getHistorySize(), motionEvent.getEventTime());
++                for (size_t i = 0; i < motionEvent.getPointerCount(); ++i) {
++                    cgInject.note("pointer_index=%zu pointer_id=%d coord_space=injected_event "
++                                  "x=%f y=%f raw_x=%f raw_y=%f",
++                                  i, motionEvent.getPointerId(i), motionEvent.getX(i), motionEvent.getY(i),
++                                  motionEvent.getRawX(i), motionEvent.getRawY(i));
++                }
++            }
+             const bool isPointerEvent =
+                     isFromSource(event->getSource(), AINPUT_SOURCE_CLASS_POINTER);
+             // If a pointer event has no displayId specified, inject it to the default display.
+@@ -4968,6 +5089,8 @@ InputEventInjectionResult InputDispatcher::injectInputEvent(const InputEvent* ev
+ 
+         default:
+             LOG(WARNING) << "Cannot inject " << ftl::enum_string(event->getType()) << " events";
++            cgInject.note("injection_reason=unsupported_type");
++            cgInject.result(static_cast<int32_t>(InputEventInjectionResult::FAILED));
+             return InputEventInjectionResult::FAILED;
+     }
+ 
+@@ -4976,6 +5099,11 @@ InputEventInjectionResult InputDispatcher::injectInputEvent(const InputEvent* ev
+         if (DEBUG_INJECTION) {
+             LOG(INFO) << "Injecting " << injectedEntries.front()->getDescription();
+         }
++        if (cgInject.enabled()) {
++            cgInject.note("source_event_id=%d entry_id=%d entry_event_time_ns=%" PRId64,
++                          event->getId(), injectedEntries.front()->id,
++                          injectedEntries.front()->eventTime);
++        }
+         needWake |= enqueueInboundEventLocked(std::move(injectedEntries.front()));
+         injectedEntries.pop();
+     }
+@@ -5040,6 +5168,10 @@ InputEventInjectionResult InputDispatcher::injectInputEvent(const InputEvent* ev
+                   << ftl::enum_string(injectionResult);
+     }
+ 
++    // NONE reports queue acceptance, not application handling or task success.
++    cgInject.note("injection_result=%d result_scope=%s", static_cast<int32_t>(injectionResult),
++                  syncMode == InputEventInjectionSync::NONE ? "queued_async" : "requested_sync");
++    cgInject.result(static_cast<int32_t>(injectionResult));
+     return injectionResult;
+ }
+ 
+@@ -6375,6 +6507,9 @@ void InputDispatcher::doDispatchCycleFinishedCommand(nsecs_t finishTime,
+                                                      const std::shared_ptr<Connection>& connection,
+                                                      uint32_t seq, bool handled,
+                                                      nsecs_t consumeTime) {
++    // CausalityGUI: opt-in CPU boundary; no scheduling changes.
++    ::android::causality::GuiTraceScope cgTrace("InputDispatcher", "ack", "dispatch_seq", seq, handled ? 1 : 0);
++
+     // Handle post-event policy actions.
+     std::unique_ptr<const KeyEntry> fallbackKeyEntry;
+ 
+@@ -6387,6 +6522,9 @@ void InputDispatcher::doDispatchCycleFinishedCommand(nsecs_t finishTime,
+         }
+ 
+         DispatchEntry& dispatchEntry = **dispatchEntryIt;
++        cgTrace.output(dispatchEntry.eventEntry->id);
++        cgTrace.result(handled ? 1 : 0);
++        cgTrace.note("consume_ns=%" PRId64 " finish_ns=%" PRId64, consumeTime, finishTime);
+ 
+         const nsecs_t eventDuration = finishTime - dispatchEntry.deliveryTime;
+         if (eventDuration > SLOW_EVENT_PROCESSING_WARNING_TIMEOUT) {
+@@ -6922,6 +7060,34 @@ void InputDispatcher::onFocusChangedLocked(
+         const FocusResolver::FocusChanges& changes,
+         const std::unique_ptr<trace::EventTrackerInterface>& traceTracker,
+         const sp<WindowInfoHandle> removedFocusedWindowHandle) {
++    // CausalityGUI: focus state identifies the actual input window, not just a task.
++    ::android::causality::GuiTraceScope cgFocus("InputDispatcher", "focusChanged", "display",
++                                              changes.displayId.val(), 0);
++    if (cgFocus.enabled()) {
++        cgFocus.note("reason_hex=%s reason_truncated=%d", causalityTraceHex(changes.reason).c_str(),
++                     changes.reason.size() > 96);
++        for (bool isNew : {false, true}) {
++            const sp<IBinder>& token = isNew ? changes.newFocus : changes.oldFocus;
++            const sp<WindowInfoHandle> window = !isNew && removedFocusedWindowHandle != nullptr
++                    ? removedFocusedWindowHandle : getWindowHandleLocked(token, changes.displayId);
++            cgFocus.note("focus_role=%s token_present=%d target_known=%d", isNew ? "new" : "old",
++                         token != nullptr, window != nullptr);
++            if (window != nullptr) {
++                const WindowInfo& info = *window->getInfo();
++                cgFocus.note("focus_role=%s window_id=%d target_pid=%d target_uid=%" PRId64,
++                             isNew ? "new" : "old", info.id, info.ownerPid.val(),
++                             static_cast<int64_t>(info.ownerUid.val()));
++                cgFocus.note("focus_role=%s window_name_hex=%s package_hex=%s "
++                             "name_truncated=%d package_truncated=%d",
++                             isNew ? "new" : "old", causalityTraceHex(info.name).c_str(),
++                             causalityTraceHex(info.packageName).c_str(),
++                             info.name.size() > 96, info.packageName.size() > 96);
++                if (isNew) cgFocus.output(info.id);
++            } else if (isNew && token == nullptr) {
++                cgFocus.output(-1);
++            }
++        }
++    }
+     if (changes.oldFocus) {
+         const auto resolvedWindow = removedFocusedWindowHandle != nullptr
+                 ? removedFocusedWindowHandle
+diff --git a/services/inputflinger/reader/InputReader.cpp b/services/inputflinger/reader/InputReader.cpp
+index ab13ad4..f237250 100644
+--- a/services/inputflinger/reader/InputReader.cpp
++++ b/services/inputflinger/reader/InputReader.cpp
+@@ -14,6 +14,8 @@
+  * limitations under the License.
+  */
+ 
++#include <log/CausalityGuiTrace.h>
++
+ #include "Macros.h"
+ 
+ #include "InputReader.h"
+@@ -159,6 +161,16 @@ void InputReader::loopOnce() {
+     } // release lock
+ 
+     std::vector<RawEvent> events = mEventHub->getEvents(timeoutMillis);
++    // CausalityGUI: an idle EventHub wait is deliberately not logged.
++    ::android::causality::GuiTraceScope cgTrace("InputReader", "readBatch", "raw_time",
++            events.empty() ? 0 : events.front().when, events.size(), !events.empty());
++    if (cgTrace.enabled()) {
++        for (const auto& raw : events) {
++            cgTrace.note("raw_time_ns=%" PRId64 " device_id=%d type=%d code=%d value=%d",
++                    raw.when, raw.deviceId, raw.type, raw.code, raw.value);
++        }
++    }
++
+ 
+     { // acquire lock
+         std::scoped_lock _l(mLock);
+@@ -202,7 +214,23 @@ void InputReader::loopOnce() {
+     // listener is actually the input dispatcher, which calls into the window manager,
+     // which occasionally calls into the input reader.
+     for (const NotifyArgs& args : notifyArgs) {
+-        mNextListener.notify(args);
++        if (const auto* motion = std::get_if<NotifyMotionArgs>(&args)) {
++            ::android::causality::GuiTraceScope normalized("InputReader", "notifyMotion", "event",
++                    motion->id, motion->eventTime);
++            normalized.note("device_id=%d action=%d pointers=%zu", motion->deviceId,
++                    motion->action, motion->getPointerCount());
++            mNextListener.notify(args);
++            normalized.result(0);
++        } else if (const auto* key = std::get_if<NotifyKeyArgs>(&args)) {
++            ::android::causality::GuiTraceScope normalized("InputReader", "notifyKey", "event",
++                    key->id, key->eventTime);
++            normalized.note("device_id=%d action=%d key_code=%d", key->deviceId,
++                    key->action, key->keyCode);
++            mNextListener.notify(args);
++            normalized.result(0);
++        } else {
++            mNextListener.notify(args);
++        }
+     }
+ 
+     // Notify the policy that input devices have changed.
+@@ -219,6 +247,8 @@ void InputReader::loopOnce() {
+             mPolicy->notifyStylusGestureStarted(motionArgs->deviceId, motionArgs->eventTime);
+         }
+     }
++    cgTrace.output(notifyArgs.size());
++    cgTrace.result(0);
+ }
+ 
+ std::list<NotifyArgs> InputReader::processEventsLocked(const RawEvent* rawEvents, size_t count) {
+diff --git a/services/surfaceflinger/SurfaceFlinger.cpp b/services/surfaceflinger/SurfaceFlinger.cpp
+index fcead9f..d85ec36 100644
+--- a/services/surfaceflinger/SurfaceFlinger.cpp
++++ b/services/surfaceflinger/SurfaceFlinger.cpp
+@@ -22,6 +22,7 @@
+ //#define LOG_NDEBUG 0
+ #define ATRACE_TAG ATRACE_TAG_GRAPHICS
+ 
++#include <log/CausalityGuiTrace.h>
+ #include "SurfaceFlinger.h"
+ 
+ #include <aidl/android/hardware/power/Boost.h>
+@@ -2559,7 +2560,32 @@ bool SurfaceFlinger::updateLayerSnapshots(VsyncId vsyncId, nsecs_t frameTimeNs,
+         if (willReleaseBufferOnLatch) {
+             mLayersWithBuffersRemoved.emplace(it->second);
+         }
+-        it->second->latchBufferImpl(unused, latchTime, bgColorOnly);
++        // CausalityGUI: identify the buffer actually chosen by the modern frontend.
++        ::android::causality::GuiTraceScope cgLatch("SurfaceFlinger", "latch", "layer",
++                layer->id, ftl::to_underlying(vsyncId));
++        const uint64_t previousBufferId = cgLatch.enabled() ? it->second->getCurrentBufferId() : 0;
++        const uint64_t previousFrameNumber = cgLatch.enabled() && it->second->hasBuffer()
++                ? it->second->mBufferInfo.mFrameNumber : 0;
++        if (cgLatch.enabled()) {
++            cgLatch.note("frontend=modern vsync_known=1 vsync_id=%" PRId64
++                         " candidate_frame_number=%" PRIu64 " owner_pid=%d owner_uid=%u",
++                         ftl::to_underlying(vsyncId),
++                         layer->bufferData ? layer->bufferData->frameNumber : 0,
++                         layer->ownerPid.val(), layer->ownerUid.val());
++        }
++        const bool didLatch = it->second->latchBufferImpl(unused, latchTime, bgColorOnly);
++        cgLatch.result(didLatch);
++        if (cgLatch.enabled()) {
++            const bool bufferPresent = it->second->hasBuffer();
++            const uint64_t bufferId = it->second->getCurrentBufferId();
++            const uint64_t frameNumber = bufferPresent ? it->second->mBufferInfo.mFrameNumber : 0;
++            const bool newBuffer = didLatch && bufferPresent &&
++                    (bufferId != previousBufferId || frameNumber != previousFrameNumber);
++            if (didLatch && bufferPresent) cgLatch.output(frameNumber);
++            cgLatch.note("refresh_required=%d new_buffer_latched=%d buffer_present=%d"
++                         " active_buffer_id=%" PRIu64 " latch_time_ns=%" PRId64,
++                         didLatch, newBuffer, bufferPresent, bufferId, latchTime);
++        }
+         newDataLatched = true;
+ 
+         mLayersWithQueuedFrames.emplace(it->second);
+@@ -2604,6 +2630,9 @@ bool SurfaceFlinger::commit(PhysicalDisplayId pacesetterId,
+ 
+     const VsyncId vsyncId = pacesetterFrameTarget.vsyncId();
+     ATRACE_NAME(ftl::Concat(__func__, ' ', ftl::to_underlying(vsyncId)).c_str());
++    // CausalityGUI: opt-in CPU boundary; no scheduling changes.
++    ::android::causality::GuiTraceScope cgTrace("SurfaceFlinger", "commit", "vsync", ftl::to_underlying(vsyncId), 0);
++
+ 
+     if (pacesetterFrameTarget.didMissFrame()) {
+         mTimeStats->incrementMissedFrames();
+@@ -2747,7 +2776,11 @@ bool SurfaceFlinger::commit(PhysicalDisplayId pacesetterId,
+ 
+     persistDisplayBrightness(mustComposite);
+ 
+-    return mustComposite && CC_LIKELY(mBootStage != BootStage::BOOTLOADER);
++    const bool willComposite = mustComposite && CC_LIKELY(mBootStage != BootStage::BOOTLOADER);
++    cgTrace.result(willComposite);
++    cgTrace.note("must_composite=%d will_composite=%d present_fences_supported=%d",
++                 mustComposite, willComposite, mHasReliablePresentFences);
++    return willComposite;
+ }
+ 
+ CompositeResultsPerDisplay SurfaceFlinger::composite(
+@@ -2757,6 +2790,9 @@ CompositeResultsPerDisplay SurfaceFlinger::composite(
+ 
+     const VsyncId vsyncId = pacesetterTarget.vsyncId();
+     ATRACE_NAME(ftl::Concat(__func__, ' ', ftl::to_underlying(vsyncId)).c_str());
++    // CausalityGUI: opt-in CPU boundary; no scheduling changes.
++    ::android::causality::GuiTraceScope cgTrace("SurfaceFlinger", "composite", "vsync", ftl::to_underlying(vsyncId), 0);
++
+ 
+     compositionengine::CompositionRefreshArgs refreshArgs;
+     refreshArgs.powerCallback = this;
+@@ -3011,6 +3047,9 @@ CompositeResultsPerDisplay SurfaceFlinger::composite(
+         }
+     }
+ 
++    cgTrace.output(resultsPerDisplay.size());
++    cgTrace.note("physical_outputs=%zu completion=cpu_composition",
++                 resultsPerDisplay.size());
+     return resultsPerDisplay;
+ }
+ 
+@@ -3105,7 +3144,25 @@ void SurfaceFlinger::onCompositionPresented(PhysicalDisplayId pacesetterId,
+     ui::PhysicalDisplayMap<PhysicalDisplayId, const sp<Fence>> gpuCompositionDoneFences;
+ 
+     for (const auto& [id, targeter] : frameTargeters) {
++        // CausalityGUI: a pending/unsupported fence never becomes a presentation timestamp.
++        ::android::causality::GuiTraceScope cgPresent("SurfaceFlinger", "presentFence", "vsync",
++                ftl::to_underlying(targeter->target().vsyncId()), static_cast<int64_t>(id.value));
+         auto presentFence = getHwComposer().getPresentFence(id);
++        if (cgPresent.enabled()) {
++            const bool valid = presentFence && presentFence->isValid();
++            const nsecs_t signalTime = mHasReliablePresentFences && valid
++                    ? presentFence->getSignalTime() : Fence::SIGNAL_TIME_INVALID;
++            const bool known = mHasReliablePresentFences && valid && signalTime > 0 &&
++                    signalTime != Fence::SIGNAL_TIME_PENDING;
++            if (known) cgPresent.output(signalTime);
++            cgPresent.result(valid);
++            cgPresent.note("display_id=%" PRIu64 " present_fences_supported=%d"
++                           " present_fence_valid=%d present_fence_fd=%d"
++                           " present_time_known=%d present_time_ns=%" PRId64
++                           " completion=observed_fence_state",
++                           id.value, mHasReliablePresentFences, valid,
++                           presentFence ? presentFence->get() : -1, known, signalTime);
++        }
+ 
+         if (id == pacesetterId) {
+             mTransactionCallbackInvoker.addPresentFence(presentFence);
+@@ -4692,7 +4749,27 @@ bool SurfaceFlinger::latchBuffers() {
+             if (layer->willReleaseBufferOnLatch()) {
+                 mLayersWithBuffersRemoved.emplace(layer);
+             }
+-            if (layer->latchBuffer(visibleRegions, latchTime)) {
++            // CausalityGUI: legacy frontend has no current vsync argument at this boundary.
++            ::android::causality::GuiTraceScope cgLatch("SurfaceFlinger", "latch", "layer",
++                                                       layer->getSequence(), 0);
++            const uint64_t previousBufferId = cgLatch.enabled() ? layer->getCurrentBufferId() : 0;
++            const uint64_t previousFrameNumber = cgLatch.enabled() && layer->hasBuffer()
++                    ? layer->mBufferInfo.mFrameNumber : 0;
++            const bool didLatch = layer->latchBuffer(visibleRegions, latchTime);
++            cgLatch.result(didLatch);
++            if (cgLatch.enabled()) {
++                const bool bufferPresent = layer->hasBuffer();
++                const uint64_t bufferId = layer->getCurrentBufferId();
++                const uint64_t frameNumber = bufferPresent ? layer->mBufferInfo.mFrameNumber : 0;
++                const bool newBuffer = didLatch && bufferPresent &&
++                        (bufferId != previousBufferId || frameNumber != previousFrameNumber);
++                if (didLatch && bufferPresent) cgLatch.output(frameNumber);
++                cgLatch.note("frontend=legacy vsync_known=0 refresh_required=%d"
++                             " new_buffer_latched=%d buffer_present=%d"
++                             " active_buffer_id=%" PRIu64 " latch_time_ns=%" PRId64,
++                             didLatch, newBuffer, bufferPresent, bufferId, latchTime);
++            }
++            if (didLatch) {
+                 mLayersPendingRefresh.push_back(layer);
+                 newDataLatched = true;
+             }
+@@ -5187,8 +5264,25 @@ status_t SurfaceFlinger::setTransactionState(
+         const std::vector<client_cache_t>& uncacheBuffers, bool hasListenerCallbacks,
+         const std::vector<ListenerCallbacks>& listenerCallbacks, uint64_t transactionId,
+         const std::vector<uint64_t>& mergedTransactionIds) {
++    // CausalityGUI: opt-in CPU boundary; no scheduling changes.
++    ::android::causality::GuiTraceScope cgTrace("SurfaceFlinger", "transaction", "transaction", static_cast<int64_t>(transactionId), states.size());
++
+     ATRACE_CALL();
+ 
++    if (cgTrace.enabled()) {
++        cgTrace.note("vsync_id=%" PRId64 " states=%zu displays=%zu", frameTimelineInfo.vsyncId,
++                states.size(), displays.size());
++        for (uint64_t merged : mergedTransactionIds) {
++            cgTrace.note("merged_transaction_id=%" PRIu64, merged);
++        }
++        for (const auto& state : states) {
++            if (state.state.bufferData) {
++                cgTrace.note("frame_number=%" PRIu64, state.state.bufferData->frameNumber);
++            }
++        }
++    }
++
++
+     IPCThreadState* ipc = IPCThreadState::self();
+     const int originPid = ipc->getCallingPid();
+     const int originUid = ipc->getCallingUid();
+@@ -5305,6 +5399,7 @@ status_t SurfaceFlinger::setTransactionState(
+         }
+     }
+     setTransactionFlags(eTransactionFlushNeeded, schedule, applyToken, frameHint);
++    cgTrace.result(NO_ERROR);
+     return NO_ERROR;
+ }
+ 

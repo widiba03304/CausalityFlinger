@@ -1,0 +1,38 @@
+<resources>
+    <string name="app_name">Agent Settings</string>
+    <string name="settings_title">Agent settings</string>
+    <string name="settings_intro">Choose the model your agent will use.</string>
+    <string name="provider">Provider</string><string name="provider_name">OpenRouter</string>
+    <string name="api_key">API key</string><string name="key_hint">Paste your OpenRouter API key</string>
+    <string name="key_saved_hint">Enter a new key to replace the saved key</string>
+    <string name="key_absent">No API key saved</string><string name="key_present">API key saved on this device</string>
+    <string name="key_unreadable">Saved key could not be opened. Save a new key.</string>
+    <string name="key_privacy">Encrypted with Android Keystore. Your key is never shown again after saving.</string>
+    <string name="show_key">Show key while typing</string><string name="save_key">Save key</string>
+    <string name="remove_key">Remove key</string><string name="check_key">Check saved key</string>
+    <string name="key_removed">API key removed from this device</string>
+    <string name="key_invalid">Enter a valid key without spaces or line breaks.</string>
+    <string name="key_checking">Checking saved key…</string><string name="key_valid">OpenRouter accepted the saved key</string>
+    <string name="storage_error">Could not save your change. Try again.</string>
+    <string name="model">Model</string><string name="model_unset">No model selected</string>
+    <string name="model_hint">Search the current catalog or enter a model ID.</string>
+    <string name="choose_model">Choose model</string><string name="catalog_search">Search by model name or ID</string>
+    <string name="vision_only">Image input supported</string><string name="refresh">Refresh</string>
+    <string name="catalog_loading">Loading models from OpenRouter…</string>
+    <string name="catalog_count">%1$d models</string>
+    <string name="cached_catalog">Showing saved model list. Refresh to try again.</string>
+    <string name="catalog_empty">No matching models. Change the search or image filter.</string>
+    <string name="catalog_unavailable">Could not load models. Refresh or enter a model ID below.</string>
+    <string name="manual_model">Enter model ID</string><string name="model_id_hint">provider/model-name</string>
+    <string name="use_model">Use this model</string>
+    <string name="model_invalid">Use a model ID such as provider/model-name.</string>
+    <string name="vision_yes">Image input supported</string><string name="vision_no">Text input only</string>
+    <string name="vision_unknown">Capabilities not checked</string>
+    <string name="selected">Selected</string><string name="context_tokens">%1$s context tokens</string>
+    <string name="setup_note">Double-press the power button to ask the agent to control the app you are using.</string>
+    <string name="network_error">Could not reach OpenRouter. Check your connection and try again.</string>
+    <string name="auth_error">OpenRouter rejected this key. Replace it and try again.</string>
+    <string name="rate_error">Too many requests. Wait a moment and try again.</string>
+    <string name="provider_error">OpenRouter is unavailable. Try again later.</string>
+    <string name="response_error">OpenRouter returned an unexpected response. Try again later.</string>
+</resources>

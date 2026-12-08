@@ -1,0 +1,3 @@
+<resources>
+    <string name="config_cameraGesturePackage" translatable="false">com.causalityflinger.agent.powerentry</string>
+</resources>

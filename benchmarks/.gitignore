@@ -1,0 +1,8 @@
+.tools/
+.python/
+.venv*/
+vendor/
+runtime/
+data/
+__pycache__/
+*.pyc

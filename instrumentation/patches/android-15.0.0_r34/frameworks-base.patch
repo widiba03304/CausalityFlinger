@@ -1,0 +1,2640 @@
+diff --git a/core/java/android/view/Choreographer.java b/core/java/android/view/Choreographer.java
+index 8cb96ae1d..219c9fecb 100644
+--- a/core/java/android/view/Choreographer.java
++++ b/core/java/android/view/Choreographer.java
+@@ -966,159 +966,163 @@ public final class Choreographer {
+ 
+     void doFrame(long frameTimeNanos, int frame,
+             DisplayEventReceiver.VsyncEventData vsyncEventData) {
+-        final long startNanos;
+-        final long frameIntervalNanos = vsyncEventData.frameInterval;
+-        boolean resynced = false;
+-        long offsetFrameTimeNanos = frameTimeNanos;
+-
+-        // Evaluate if buffer stuffing recovery needs to start or end, and
+-        // what actions need to be taken for recovery.
+-        switch (checkBufferStuffingRecovery(frameTimeNanos, vsyncEventData)) {
+-            case NONE:
+-                // Without buffer stuffing recovery, offsetFrameTimeNanos is
+-                // synonymous with frameTimeNanos.
+-                break;
+-            case OFFSET:
+-                // Add animation offset. Used to update frame timeline with
+-                // offset before jitter is calculated.
+-                offsetFrameTimeNanos = frameTimeNanos - frameIntervalNanos;
+-                break;
+-            case DELAY_FRAME:
+-                // Intentional frame delay to help restore queued buffer count to threshold.
+-                return;
+-            default:
+-                break;
+-        }
+-
+-        try {
+-            FrameTimeline timeline = mFrameData.update(offsetFrameTimeNanos, vsyncEventData);
+-            if (Trace.isTagEnabled(Trace.TRACE_TAG_VIEW)) {
+-                Trace.traceBegin(
+-                        Trace.TRACE_TAG_VIEW, "Choreographer#doFrame " + timeline.mVsyncId);
+-                mInDoFrameCallback = true;
++        // CausalityGUI: wrap the r34 implementation without changing its behavior.
++        try (android.util.CausalityGuiTrace.Scope cgTrace =
++                android.util.CausalityGuiTrace.begin("Choreographer", "doFrame", "vsync", vsyncEventData.preferredFrameTimeline().vsyncId, frameTimeNanos)) {
++            final long startNanos;
++            final long frameIntervalNanos = vsyncEventData.frameInterval;
++            boolean resynced = false;
++            long offsetFrameTimeNanos = frameTimeNanos;
++
++            // Evaluate if buffer stuffing recovery needs to start or end, and
++            // what actions need to be taken for recovery.
++            switch (checkBufferStuffingRecovery(frameTimeNanos, vsyncEventData)) {
++                case NONE:
++                    // Without buffer stuffing recovery, offsetFrameTimeNanos is
++                    // synonymous with frameTimeNanos.
++                    break;
++                case OFFSET:
++                    // Add animation offset. Used to update frame timeline with
++                    // offset before jitter is calculated.
++                    offsetFrameTimeNanos = frameTimeNanos - frameIntervalNanos;
++                    break;
++                case DELAY_FRAME:
++                    // Intentional frame delay to help restore queued buffer count to threshold.
++                    return;
++                default:
++                    break;
+             }
+-            synchronized (mLock) {
+-                if (!mFrameScheduled) {
+-                    traceMessage("Frame not scheduled");
+-                    return; // no work to do
+-                }
+-                mLastNoOffsetFrameTimeNanos = frameTimeNanos;
+ 
+-                if (DEBUG_JANK && mDebugPrintNextFrameTimeDelta) {
+-                    mDebugPrintNextFrameTimeDelta = false;
+-                    Log.d(TAG, "Frame time delta: "
+-                            + ((offsetFrameTimeNanos - mLastFrameTimeNanos) * 0.000001f) + " ms");
++            try {
++                FrameTimeline timeline = mFrameData.update(offsetFrameTimeNanos, vsyncEventData);
++                if (Trace.isTagEnabled(Trace.TRACE_TAG_VIEW)) {
++                    Trace.traceBegin(
++                            Trace.TRACE_TAG_VIEW, "Choreographer#doFrame " + timeline.mVsyncId);
++                    mInDoFrameCallback = true;
+                 }
++                synchronized (mLock) {
++                    if (!mFrameScheduled) {
++                        traceMessage("Frame not scheduled");
++                        return; // no work to do
++                    }
++                    mLastNoOffsetFrameTimeNanos = frameTimeNanos;
+ 
+-                long intendedFrameTimeNanos = offsetFrameTimeNanos;
+-                startNanos = System.nanoTime();
+-                // Calculating jitter involves using the original frame time without
+-                // adjustments from buffer stuffing
+-                final long jitterNanos = startNanos - frameTimeNanos;
+-                if (jitterNanos >= frameIntervalNanos) {
+-                    frameTimeNanos = startNanos;
+-                    if (frameIntervalNanos == 0) {
+-                        Log.i(TAG, "Vsync data empty due to timeout");
+-                    } else {
+-                        long lastFrameOffset = jitterNanos % frameIntervalNanos;
+-                        frameTimeNanos = frameTimeNanos - lastFrameOffset;
+-                        final long skippedFrames = jitterNanos / frameIntervalNanos;
+-                        if (skippedFrames >= SKIPPED_FRAME_WARNING_LIMIT) {
+-                            Log.i(TAG, "Skipped " + skippedFrames + " frames!  "
+-                                    + "The application may be doing too much work on its main "
+-                                    + "thread.");
++                    if (DEBUG_JANK && mDebugPrintNextFrameTimeDelta) {
++                        mDebugPrintNextFrameTimeDelta = false;
++                        Log.d(TAG, "Frame time delta: "
++                                + ((offsetFrameTimeNanos - mLastFrameTimeNanos) * 0.000001f) + " ms");
++                    }
++
++                    long intendedFrameTimeNanos = offsetFrameTimeNanos;
++                    startNanos = System.nanoTime();
++                    // Calculating jitter involves using the original frame time without
++                    // adjustments from buffer stuffing
++                    final long jitterNanos = startNanos - frameTimeNanos;
++                    if (jitterNanos >= frameIntervalNanos) {
++                        frameTimeNanos = startNanos;
++                        if (frameIntervalNanos == 0) {
++                            Log.i(TAG, "Vsync data empty due to timeout");
++                        } else {
++                            long lastFrameOffset = jitterNanos % frameIntervalNanos;
++                            frameTimeNanos = frameTimeNanos - lastFrameOffset;
++                            final long skippedFrames = jitterNanos / frameIntervalNanos;
++                            if (skippedFrames >= SKIPPED_FRAME_WARNING_LIMIT) {
++                                Log.i(TAG, "Skipped " + skippedFrames + " frames!  "
++                                        + "The application may be doing too much work on its main "
++                                        + "thread.");
++                            }
++                            if (DEBUG_JANK) {
++                                Log.d(TAG, "Missed vsync by " + (jitterNanos * 0.000001f) + " ms "
++                                        + "which is more than the frame interval of "
++                                        + (frameIntervalNanos * 0.000001f) + " ms!  "
++                                        + "Skipping " + skippedFrames + " frames and setting frame "
++                                        + "time to " + (lastFrameOffset * 0.000001f)
++                                        + " ms in the past.");
++                            }
+                         }
+-                        if (DEBUG_JANK) {
+-                            Log.d(TAG, "Missed vsync by " + (jitterNanos * 0.000001f) + " ms "
+-                                    + "which is more than the frame interval of "
+-                                    + (frameIntervalNanos * 0.000001f) + " ms!  "
+-                                    + "Skipping " + skippedFrames + " frames and setting frame "
+-                                    + "time to " + (lastFrameOffset * 0.000001f)
+-                                    + " ms in the past.");
++                        if (mBufferStuffingData.isRecovering) {
++                            frameTimeNanos -= frameIntervalNanos;
++                            if (DEBUG_JANK) {
++                                Log.d(TAG, "Adjusted animation timeline with a negative offset after"
++                                        + " jitter calculation");
++                            }
+                         }
++                        timeline = mFrameData.update(
++                                frameTimeNanos, mDisplayEventReceiver, jitterNanos);
++                        resynced = true;
+                     }
+-                    if (mBufferStuffingData.isRecovering) {
+-                        frameTimeNanos -= frameIntervalNanos;
++
++                    if (frameTimeNanos < mLastFrameTimeNanos) {
+                         if (DEBUG_JANK) {
+-                            Log.d(TAG, "Adjusted animation timeline with a negative offset after"
+-                                    + " jitter calculation");
++                            Log.d(TAG, "Frame time appears to be going backwards.  May be due to a "
++                                    + "previously skipped frame.  Waiting for next vsync.");
+                         }
+-                    }
+-                    timeline = mFrameData.update(
+-                            frameTimeNanos, mDisplayEventReceiver, jitterNanos);
+-                    resynced = true;
+-                }
+-
+-                if (frameTimeNanos < mLastFrameTimeNanos) {
+-                    if (DEBUG_JANK) {
+-                        Log.d(TAG, "Frame time appears to be going backwards.  May be due to a "
+-                                + "previously skipped frame.  Waiting for next vsync.");
+-                    }
+-                    traceMessage("Frame time goes backward");
+-                    if (mBufferStuffingData.isRecovering) {
+-                        mBufferStuffingData.numberWaitsForNextVsync++;
+-                    }
+-                    scheduleVsyncLocked();
+-                    return;
+-                }
+-
+-                if (mFPSDivisor > 1) {
+-                    long timeSinceVsync = frameTimeNanos - mLastFrameTimeNanos;
+-                    if (timeSinceVsync < (frameIntervalNanos * mFPSDivisor) && timeSinceVsync > 0) {
+-                        traceMessage("Frame skipped due to FPSDivisor");
++                        traceMessage("Frame time goes backward");
+                         if (mBufferStuffingData.isRecovering) {
+                             mBufferStuffingData.numberWaitsForNextVsync++;
+                         }
+                         scheduleVsyncLocked();
+                         return;
+                     }
+-                }
+ 
+-                mFrameInfo.setVsync(intendedFrameTimeNanos, frameTimeNanos,
+-                        vsyncEventData.preferredFrameTimeline().vsyncId,
+-                        vsyncEventData.preferredFrameTimeline().deadline, startNanos,
+-                        vsyncEventData.frameInterval);
+-                mFrameScheduled = false;
+-                mLastFrameTimeNanos = frameTimeNanos;
+-                mLastFrameIntervalNanos = frameIntervalNanos;
+-                mLastVsyncEventData.copyFrom(vsyncEventData);
+-            }
++                    if (mFPSDivisor > 1) {
++                        long timeSinceVsync = frameTimeNanos - mLastFrameTimeNanos;
++                        if (timeSinceVsync < (frameIntervalNanos * mFPSDivisor) && timeSinceVsync > 0) {
++                            traceMessage("Frame skipped due to FPSDivisor");
++                            if (mBufferStuffingData.isRecovering) {
++                                mBufferStuffingData.numberWaitsForNextVsync++;
++                            }
++                            scheduleVsyncLocked();
++                            return;
++                        }
++                    }
+ 
+-            if (resynced && Trace.isTagEnabled(Trace.TRACE_TAG_VIEW)) {
+-                String message = String.format("Choreographer#doFrame - resynced to %d in %.1fms",
+-                        timeline.mVsyncId, (timeline.mDeadlineNanos - startNanos) * 0.000001f);
+-                Trace.traceBegin(Trace.TRACE_TAG_VIEW, message);
+-            }
++                    mFrameInfo.setVsync(intendedFrameTimeNanos, frameTimeNanos,
++                            vsyncEventData.preferredFrameTimeline().vsyncId,
++                            vsyncEventData.preferredFrameTimeline().deadline, startNanos,
++                            vsyncEventData.frameInterval);
++                    mFrameScheduled = false;
++                    mLastFrameTimeNanos = frameTimeNanos;
++                    mLastFrameIntervalNanos = frameIntervalNanos;
++                    mLastVsyncEventData.copyFrom(vsyncEventData);
++                }
+ 
+-            AnimationUtils.lockAnimationClock(frameTimeNanos / TimeUtils.NANOS_PER_MS,
+-                    timeline.mExpectedPresentationTimeNanos);
++                if (resynced && Trace.isTagEnabled(Trace.TRACE_TAG_VIEW)) {
++                    String message = String.format("Choreographer#doFrame - resynced to %d in %.1fms",
++                            timeline.mVsyncId, (timeline.mDeadlineNanos - startNanos) * 0.000001f);
++                    Trace.traceBegin(Trace.TRACE_TAG_VIEW, message);
++                }
+ 
+-            mFrameInfo.markInputHandlingStart();
+-            doCallbacks(Choreographer.CALLBACK_INPUT, frameIntervalNanos);
++                AnimationUtils.lockAnimationClock(frameTimeNanos / TimeUtils.NANOS_PER_MS,
++                        timeline.mExpectedPresentationTimeNanos);
+ 
+-            mFrameInfo.markAnimationsStart();
+-            doCallbacks(Choreographer.CALLBACK_ANIMATION, frameIntervalNanos);
+-            doCallbacks(Choreographer.CALLBACK_INSETS_ANIMATION, frameIntervalNanos);
++                mFrameInfo.markInputHandlingStart();
++                doCallbacks(Choreographer.CALLBACK_INPUT, frameIntervalNanos);
+ 
+-            mFrameInfo.markPerformTraversalsStart();
+-            doCallbacks(Choreographer.CALLBACK_TRAVERSAL, frameIntervalNanos);
++                mFrameInfo.markAnimationsStart();
++                doCallbacks(Choreographer.CALLBACK_ANIMATION, frameIntervalNanos);
++                doCallbacks(Choreographer.CALLBACK_INSETS_ANIMATION, frameIntervalNanos);
+ 
+-            doCallbacks(Choreographer.CALLBACK_COMMIT, frameIntervalNanos);
+-        } finally {
+-            AnimationUtils.unlockAnimationClock();
+-            mInDoFrameCallback = false;
+-            if (resynced) {
++                mFrameInfo.markPerformTraversalsStart();
++                doCallbacks(Choreographer.CALLBACK_TRAVERSAL, frameIntervalNanos);
++
++                doCallbacks(Choreographer.CALLBACK_COMMIT, frameIntervalNanos);
++            } finally {
++                AnimationUtils.unlockAnimationClock();
++                mInDoFrameCallback = false;
++                if (resynced) {
++                    Trace.traceEnd(Trace.TRACE_TAG_VIEW);
++                }
+                 Trace.traceEnd(Trace.TRACE_TAG_VIEW);
+             }
+-            Trace.traceEnd(Trace.TRACE_TAG_VIEW);
+-        }
+ 
+-        if (DEBUG_FRAMES) {
+-            final long endNanos = System.nanoTime();
+-            Log.d(TAG, "Frame " + frame + ": Finished, took "
+-                    + (endNanos - startNanos) * 0.000001f + " ms, latency "
+-                    + (startNanos - frameTimeNanos) * 0.000001f + " ms.");
+-        }
++            if (DEBUG_FRAMES) {
++                final long endNanos = System.nanoTime();
++                Log.d(TAG, "Frame " + frame + ": Finished, took "
++                        + (endNanos - startNanos) * 0.000001f + " ms, latency "
++                        + (startNanos - frameTimeNanos) * 0.000001f + " ms.");
++            }
++            }
+     }
+ 
+     void doCallbacks(int callbackType, long frameIntervalNanos) {
+diff --git a/core/java/android/view/InputEventReceiver.java b/core/java/android/view/InputEventReceiver.java
+index 2cc05b0bc..5f907b133 100644
+--- a/core/java/android/view/InputEventReceiver.java
++++ b/core/java/android/view/InputEventReceiver.java
+@@ -211,32 +211,47 @@ public abstract class InputEventReceiver {
+      * @param handled True if the event was handled.
+      */
+     public final void finishInputEvent(InputEvent event, boolean handled) {
+-        if (event == null) {
+-            throw new IllegalArgumentException("event must not be null");
+-        }
+-        if (mReceiverPtr == 0) {
+-            Log.w(TAG, "Attempted to finish an input event but the input event "
+-                    + "receiver has already been disposed.");
+-        } else {
+-            int index = mSeqMap.indexOfKey(event.getSequenceNumber());
+-            if (index < 0) {
+-                Log.w(TAG, "Attempted to finish an input event that is not in progress.");
++        // CausalityGUI: opt-in boundary, including early returns/exceptions.
++        try (android.util.CausalityGuiTrace.Scope cgTrace =
++                android.util.CausalityGuiTrace.begin("InputReceiver", "finishInput", "event", event == null ? 0 : event.getId(), handled ? 1 : 0)) {
++            if (event == null) {
++                throw new IllegalArgumentException("event must not be null");
++            }
++            if (mReceiverPtr == 0) {
++                Log.w(TAG, "Attempted to finish an input event but the input event "
++                        + "receiver has already been disposed.");
+             } else {
+-                int seq = mSeqMap.valueAt(index);
+-                mSeqMap.removeAt(index);
+-                nativeFinishInputEvent(mReceiverPtr, seq, handled);
++                int index = mSeqMap.indexOfKey(event.getSequenceNumber());
++                if (index < 0) {
++                    Log.w(TAG, "Attempted to finish an input event that is not in progress.");
++                } else {
++                    int seq = mSeqMap.valueAt(index);
++                    if (cgTrace.enabled()) cgTrace.note("dispatch_seq=" + seq
++                            + " event_time_ns=" + event.getEventTimeNanos());
++                    mSeqMap.removeAt(index);
++                    nativeFinishInputEvent(mReceiverPtr, seq, handled);
++                }
+             }
++            event.recycleIfNeededAfterDispatch();
++            cgTrace.result(0);
+         }
+-        event.recycleIfNeededAfterDispatch();
+     }
+ 
+     /**
+      * Report the timing / latency information for a specific input event.
+      */
+     public final void reportTimeline(int inputEventId, long gpuCompletedTime, long presentTime) {
+-        Trace.traceBegin(Trace.TRACE_TAG_INPUT, "reportTimeline");
+-        nativeReportTimeline(mReceiverPtr, inputEventId, gpuCompletedTime, presentTime);
+-        Trace.traceEnd(Trace.TRACE_TAG_INPUT);
++        // CausalityGUI: opt-in boundary, including early returns/exceptions.
++        try (android.util.CausalityGuiTrace.Scope cgTrace =
++                android.util.CausalityGuiTrace.begin("InputReceiver", "reportTimeline", "event", inputEventId, presentTime)) {
++            if (cgTrace.enabled()) cgTrace.note("gpu_completed_ns=" + gpuCompletedTime
++                    + " present_ns=" + presentTime);
++
++            Trace.traceBegin(Trace.TRACE_TAG_INPUT, "reportTimeline");
++            nativeReportTimeline(mReceiverPtr, inputEventId, gpuCompletedTime, presentTime);
++            Trace.traceEnd(Trace.TRACE_TAG_INPUT);
++            cgTrace.result(0);
++        }
+     }
+ 
+     /**
+@@ -290,10 +305,15 @@ public abstract class InputEventReceiver {
+     @SuppressWarnings("unused")
+     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
+     private void dispatchInputEvent(int seq, InputEvent event) {
+-        Trace.traceBegin(Trace.TRACE_TAG_INPUT, "dispatchInputEvent " + getShortDescription(event));
+-        mSeqMap.put(event.getSequenceNumber(), seq);
+-        onInputEvent(event);
+-        Trace.traceEnd(Trace.TRACE_TAG_INPUT);
++        // CausalityGUI: opt-in boundary, including early returns/exceptions.
++        try (android.util.CausalityGuiTrace.Scope cgTrace =
++                android.util.CausalityGuiTrace.begin("InputReceiver", "dispatchInput", "event", event.getId(), seq)) {
++            Trace.traceBegin(Trace.TRACE_TAG_INPUT, "dispatchInputEvent " + getShortDescription(event));
++            mSeqMap.put(event.getSequenceNumber(), seq);
++            onInputEvent(event);
++            Trace.traceEnd(Trace.TRACE_TAG_INPUT);
++            cgTrace.result(0);
++        }
+     }
+ 
+     /**
+diff --git a/core/java/android/view/View.java b/core/java/android/view/View.java
+index d13f0e21b..54ac2fc39 100644
+--- a/core/java/android/view/View.java
++++ b/core/java/android/view/View.java
+@@ -8070,25 +8070,77 @@ public class View implements Drawable.Callback, KeyEvent.Callback,
+     // instead, to guarantee that the autofill manager is notified when necessary (as subclasses
+     // could extend this method without calling super.performClick()).
+     public boolean performClick() {
+-        // We still need to call this method to handle the cases where performClick() was called
+-        // externally, instead of through performClickInternal()
+-        notifyAutofillManagerOnClick();
++        // CausalityGUI: return means listener invocation, not business-operation success.
++        try (android.util.CausalityGuiTrace.Scope cgTrace =
++                android.util.CausalityGuiTrace.begin("View", "performClick", "view", mID, 0)) {
++            if (cgTrace.enabled()) noteCausalityViewIdentity(cgTrace, "before");
++            // We still need to call this method to handle the cases where performClick() was called
++            // externally, instead of through performClickInternal()
++            notifyAutofillManagerOnClick();
++
++            final boolean result;
++            final ListenerInfo li = mListenerInfo;
++            if (li != null && li.mOnClickListener != null) {
++                playSoundEffect(SoundEffectConstants.CLICK);
++                li.mOnClickListener.onClick(this);
++                result = true;
++            } else {
++                result = false;
++            }
+ 
+-        final boolean result;
+-        final ListenerInfo li = mListenerInfo;
+-        if (li != null && li.mOnClickListener != null) {
+-            playSoundEffect(SoundEffectConstants.CLICK);
+-            li.mOnClickListener.onClick(this);
+-            result = true;
+-        } else {
+-            result = false;
+-        }
++            sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_CLICKED);
+ 
+-        sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_CLICKED);
++            notifyEnterOrExitForAutoFillIfNeeded(true);
+ 
+-        notifyEnterOrExitForAutoFillIfNeeded(true);
++            if (cgTrace.enabled()) noteCausalityViewIdentity(cgTrace, "after");
++            return cgTrace.result(result);
++        }
++    }
+ 
+-        return result;
++    // CausalityGUI: identity/state only; never read text, descriptions or password contents.
++    private void noteCausalityViewIdentity(android.util.CausalityGuiTrace.Scope trace,
++            String state) {
++        String resourceName = "-";
++        if (mID != NO_ID) {
++            try {
++                resourceName = getResources().getResourceName(mID);
++            } catch (Resources.NotFoundException ignored) {
++                // Generated/non-resource view IDs still have their numeric value below.
++            }
++        }
++        final Rect bounds = new Rect();
++        if (mAttachInfo != null) getBoundsOnScreen(bounds);
++        trace.note("view_state=" + state
++                + " view_instance=" + Integer.toHexString(System.identityHashCode(this))
++                + " view_id=" + mID + " resource=" + causalityTraceToken(resourceName)
++                + " view_class=" + getClass().getName()
++                + " package=" + causalityTraceToken(mContext.getPackageName())
++                + " accessibility_view_id=" + mAccessibilityViewId
++                + " accessibility_window_id=" + (mAttachInfo == null ? -1
++                        : mAttachInfo.mAccessibilityWindowId)
++                + " attached=" + (mAttachInfo != null ? 1 : 0)
++                + " enabled=" + (isEnabled() ? 1 : 0)
++                + " clickable=" + (isClickable() ? 1 : 0)
++                + " long_clickable=" + (isLongClickable() ? 1 : 0)
++                + " focused=" + (isFocused() ? 1 : 0)
++                + " window_focus=" + (hasWindowFocus() ? 1 : 0)
++                + " visibility=" + getVisibility()
++                + " bounds_space=screen_api bounds_l=" + bounds.left
++                + " bounds_t=" + bounds.top + " bounds_r=" + bounds.right
++                + " bounds_b=" + bounds.bottom);
++    }
++
++    private static String causalityTraceToken(String value) {
++        if (value == null || value.isEmpty()) return "-";
++        StringBuilder escaped = null;
++        for (int i = 0; i < value.length(); i++) {
++            final char c = value.charAt(i);
++            final boolean unsafe = c == '=' || Character.isWhitespace(c)
++                    || Character.isSpaceChar(c);
++            if (unsafe && escaped == null) escaped = new StringBuilder(value.substring(0, i));
++            if (escaped != null) escaped.append(unsafe ? '_' : c);
++        }
++        return escaped == null ? value : escaped.toString();
+     }
+ 
+     /**
+@@ -8153,32 +8205,41 @@ public class View implements Drawable.Callback, KeyEvent.Callback,
+      *         {@code false} otherwise
+      */
+     private boolean performLongClickInternal(float x, float y) {
+-        sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_LONG_CLICKED);
+-
+-        boolean handled = false;
+-        final OnLongClickListener listener =
+-                mListenerInfo == null ? null : mListenerInfo.mOnLongClickListener;
+-        boolean shouldPerformHapticFeedback = true;
+-        if (listener != null) {
+-            handled = listener.onLongClick(View.this);
+-            if (handled) {
+-                shouldPerformHapticFeedback = listener.onLongClickUseDefaultHapticFeedback(
+-                        View.this);
++        // CausalityGUI: includes long-click listener/context-menu handling.
++        try (android.util.CausalityGuiTrace.Scope cgTrace =
++                android.util.CausalityGuiTrace.begin("View", "performLongClick", "view", mID, 0)) {
++            if (cgTrace.enabled()) {
++                noteCausalityViewIdentity(cgTrace, "before");
++                cgTrace.note("anchor_x=" + x + " anchor_y=" + y);
++            }
++            sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_LONG_CLICKED);
++
++            boolean handled = false;
++            final OnLongClickListener listener =
++                    mListenerInfo == null ? null : mListenerInfo.mOnLongClickListener;
++            boolean shouldPerformHapticFeedback = true;
++            if (listener != null) {
++                handled = listener.onLongClick(View.this);
++                if (handled) {
++                    shouldPerformHapticFeedback = listener.onLongClickUseDefaultHapticFeedback(
++                            View.this);
++                }
+             }
+-        }
+-        if (!handled) {
+-            final boolean isAnchored = !Float.isNaN(x) && !Float.isNaN(y);
+-            handled = isAnchored ? showContextMenu(x, y) : showContextMenu();
+-        }
+-        if ((mViewFlags & TOOLTIP) == TOOLTIP) {
+             if (!handled) {
+-                handled = showLongClickTooltip((int) x, (int) y);
++                final boolean isAnchored = !Float.isNaN(x) && !Float.isNaN(y);
++                handled = isAnchored ? showContextMenu(x, y) : showContextMenu();
+             }
++            if ((mViewFlags & TOOLTIP) == TOOLTIP) {
++                if (!handled) {
++                    handled = showLongClickTooltip((int) x, (int) y);
++                }
++            }
++            if (handled && shouldPerformHapticFeedback) {
++                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
++            }
++            if (cgTrace.enabled()) noteCausalityViewIdentity(cgTrace, "after");
++            return cgTrace.result(handled);
+         }
+-        if (handled && shouldPerformHapticFeedback) {
+-            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+-        }
+-        return handled;
+     }
+ 
+     /**
+@@ -16549,45 +16610,63 @@ public class View implements Drawable.Callback, KeyEvent.Callback,
+      * @see #onTouchEvent(MotionEvent)
+      */
+     public boolean dispatchTouchEvent(MotionEvent event) {
+-        // If the event should be handled by accessibility focus first.
+-        if (event.isTargetAccessibilityFocus()) {
+-            // We don't have focus or no virtual descendant has it, do not handle the event.
+-            if (!isAccessibilityFocusedViewOrHost()) {
+-                return false;
++        // CausalityGUI: log gesture boundaries at the actual base-View dispatch path.
++        // MOVE frames are omitted here; the input pipeline already records their event IDs.
++        final int cgAction = event.getActionMasked();
++        final boolean cgBoundary = cgAction == MotionEvent.ACTION_DOWN
++                || cgAction == MotionEvent.ACTION_UP || cgAction == MotionEvent.ACTION_CANCEL;
++        try (android.util.CausalityGuiTrace.Scope cgTrace = cgBoundary
++                ? android.util.CausalityGuiTrace.begin("View", "dispatchTouch", "event",
++                        event.getId(), event.getEventTimeNanos()) : null) {
++            if (cgTrace != null && cgTrace.enabled()) {
++                noteCausalityViewIdentity(cgTrace, "dispatch");
++                cgTrace.note("action=" + cgAction + " source=" + event.getSource()
++                        + " device_id=" + event.getDeviceId()
++                        + " display_id=" + event.getDisplayId()
++                        + " pointer_count=" + event.getPointerCount()
++                        + " local_x=" + event.getX() + " local_y=" + event.getY()
++                        + " raw_x=" + event.getRawX() + " raw_y=" + event.getRawY());
++            }
++            // If the event should be handled by accessibility focus first.
++            if (event.isTargetAccessibilityFocus()) {
++                // We don't have focus or no virtual descendant has it, do not handle the event.
++                if (!isAccessibilityFocusedViewOrHost()) {
++                    return cgTrace == null ? false : cgTrace.result(false);
++                }
++                // We have focus and got the event, then use normal event dispatch.
++                event.setTargetAccessibilityFocus(false);
+             }
+-            // We have focus and got the event, then use normal event dispatch.
+-            event.setTargetAccessibilityFocus(false);
+-        }
+-        boolean result = false;
++            boolean result = false;
+ 
+-        if (mInputEventConsistencyVerifier != null) {
+-            mInputEventConsistencyVerifier.onTouchEvent(event, 0);
+-        }
++            if (mInputEventConsistencyVerifier != null) {
++                mInputEventConsistencyVerifier.onTouchEvent(event, 0);
++            }
+ 
+-        final int actionMasked = event.getActionMasked();
+-        if (actionMasked == MotionEvent.ACTION_DOWN) {
+-            // Defensive cleanup for new gesture
+-            stopNestedScroll();
+-        }
++            final int actionMasked = event.getActionMasked();
++            if (actionMasked == MotionEvent.ACTION_DOWN) {
++                // Defensive cleanup for new gesture
++                stopNestedScroll();
++            }
+ 
+-        if (onFilterTouchEventForSecurity(event)) {
+-            result = performOnTouchCallback(event);
+-        }
++            if (onFilterTouchEventForSecurity(event)) {
++                result = performOnTouchCallback(event);
++            }
+ 
+-        if (!result && mInputEventConsistencyVerifier != null) {
+-            mInputEventConsistencyVerifier.onUnhandledEvent(event, 0);
+-        }
++            if (!result && mInputEventConsistencyVerifier != null) {
++                mInputEventConsistencyVerifier.onUnhandledEvent(event, 0);
++            }
+ 
+-        // Clean up after nested scrolls if this is the end of a gesture;
+-        // also cancel it if we tried an ACTION_DOWN but we didn't want the rest
+-        // of the gesture.
+-        if (actionMasked == MotionEvent.ACTION_UP ||
+-                actionMasked == MotionEvent.ACTION_CANCEL ||
+-                (actionMasked == MotionEvent.ACTION_DOWN && !result)) {
+-            stopNestedScroll();
+-        }
++            // Clean up after nested scrolls if this is the end of a gesture;
++            // also cancel it if we tried an ACTION_DOWN but we didn't want the rest
++            // of the gesture.
++            if (actionMasked == MotionEvent.ACTION_UP ||
++                    actionMasked == MotionEvent.ACTION_CANCEL ||
++                    (actionMasked == MotionEvent.ACTION_DOWN && !result)) {
++                stopNestedScroll();
++            }
+ 
+-        return result;
++            return cgTrace == null ? result : cgTrace.result(result);
++        }
+     }
+ 
+     /**
+diff --git a/core/java/android/view/ViewRootImpl.java b/core/java/android/view/ViewRootImpl.java
+index c1b92ee3f..b90962d3c 100644
+--- a/core/java/android/view/ViewRootImpl.java
++++ b/core/java/android/view/ViewRootImpl.java
+@@ -2998,20 +2998,26 @@ public final class ViewRootImpl implements ViewParent,
+     }
+ 
+     void doTraversal() {
+-        if (mTraversalScheduled) {
+-            mTraversalScheduled = false;
+-            mHandler.getLooper().getQueue().removeSyncBarrier(mTraversalBarrier);
++        // CausalityGUI: opt-in boundary, including early returns/exceptions.
++        try (android.util.CausalityGuiTrace.Scope cgTrace =
++                android.util.CausalityGuiTrace.begin("ViewRoot", "traversal", "vsync", mChoreographer.getVsyncId(), mTraversalScheduled ? 1 : 0)) {
++            if (cgTrace.enabled()) noteCausalityWindowIdentity(cgTrace);
++            if (mTraversalScheduled) {
++                mTraversalScheduled = false;
++                mHandler.getLooper().getQueue().removeSyncBarrier(mTraversalBarrier);
+ 
+-            if (mProfile) {
+-                Debug.startMethodTracing("ViewAncestor");
+-            }
++                if (mProfile) {
++                    Debug.startMethodTracing("ViewAncestor");
++                }
+ 
+-            performTraversals();
++                performTraversals();
+ 
+-            if (mProfile) {
+-                Debug.stopMethodTracing();
+-                mProfile = false;
++                if (mProfile) {
++                    Debug.stopMethodTracing();
++                    mProfile = false;
++                }
+             }
++            cgTrace.result(0);
+         }
+     }
+ 
+@@ -4762,43 +4768,51 @@ public final class ViewRootImpl implements ViewParent,
+     }
+ 
+     private void dispatchFocusEvent(boolean hasWindowFocus, boolean fakeFocus) {
+-        profileRendering(hasWindowFocus);
+-        if (hasWindowFocus && mAttachInfo.mThreadedRenderer != null && mSurface.isValid()) {
+-            mFullRedrawNeeded = true;
+-            try {
+-                final Rect surfaceInsets = mWindowAttributes.surfaceInsets;
+-                mAttachInfo.mThreadedRenderer.initializeIfNeeded(
+-                        mWidth, mHeight, mAttachInfo, mSurface, surfaceInsets);
+-            } catch (OutOfResourcesException e) {
+-                Log.e(mTag, "OutOfResourcesException locking surface", e);
++        // CausalityGUI: record genuine/fake focus and the state actually applied.
++        try (android.util.CausalityGuiTrace.Scope cgTrace =
++                android.util.CausalityGuiTrace.begin("ViewRoot", "windowFocus", "focus",
++                        hasWindowFocus ? 1 : 0, fakeFocus ? 1 : 0)) {
++            if (cgTrace.enabled()) noteCausalityWindowIdentity(cgTrace);
++            profileRendering(hasWindowFocus);
++            if (hasWindowFocus && mAttachInfo.mThreadedRenderer != null && mSurface.isValid()) {
++                mFullRedrawNeeded = true;
+                 try {
+-                    if (!mWindowSession.outOfMemory(mWindow)) {
+-                        Slog.w(mTag, "No processes killed for memory;"
+-                                + " killing self");
+-                        Process.killProcess(Process.myPid());
++                    final Rect surfaceInsets = mWindowAttributes.surfaceInsets;
++                    mAttachInfo.mThreadedRenderer.initializeIfNeeded(
++                            mWidth, mHeight, mAttachInfo, mSurface, surfaceInsets);
++                } catch (OutOfResourcesException e) {
++                    Log.e(mTag, "OutOfResourcesException locking surface", e);
++                    try {
++                        if (!mWindowSession.outOfMemory(mWindow)) {
++                            Slog.w(mTag, "No processes killed for memory;"
++                                    + " killing self");
++                            Process.killProcess(Process.myPid());
++                        }
++                    } catch (RemoteException ex) {
+                     }
+-                } catch (RemoteException ex) {
++                    // Retry in a bit.
++                    mHandler.sendMessageDelayed(mHandler.obtainMessage(
++                            MSG_WINDOW_FOCUS_CHANGED), 500);
++                    return;
+                 }
+-                // Retry in a bit.
+-                mHandler.sendMessageDelayed(mHandler.obtainMessage(
+-                        MSG_WINDOW_FOCUS_CHANGED), 500);
+-                return;
+             }
+-        }
+ 
+-        mAttachInfo.mHasWindowFocus = hasWindowFocus;
++            mAttachInfo.mHasWindowFocus = hasWindowFocus;
+ 
+-        if (!fakeFocus) {
+-            mImeFocusController.onPreWindowFocus(hasWindowFocus, mWindowAttributes);
+-        }
++            if (!fakeFocus) {
++                mImeFocusController.onPreWindowFocus(hasWindowFocus, mWindowAttributes);
++            }
+ 
+-        if (mView != null) {
+-            mAttachInfo.mKeyDispatchState.reset();
+-            mView.dispatchWindowFocusChanged(hasWindowFocus);
+-            mAttachInfo.mTreeObserver.dispatchOnWindowFocusChange(hasWindowFocus);
+-            if (mAttachInfo.mTooltipHost != null) {
+-                mAttachInfo.mTooltipHost.hideTooltip();
++            if (mView != null) {
++                mAttachInfo.mKeyDispatchState.reset();
++                mView.dispatchWindowFocusChanged(hasWindowFocus);
++                mAttachInfo.mTreeObserver.dispatchOnWindowFocusChange(hasWindowFocus);
++                if (mAttachInfo.mTooltipHost != null) {
++                    mAttachInfo.mTooltipHost.hideTooltip();
++                }
+             }
++            cgTrace.output(mAttachInfo.mHasWindowFocus ? 1 : 0);
++            cgTrace.result(0);
+         }
+     }
+ 
+@@ -10287,42 +10301,47 @@ public final class ViewRootImpl implements ViewParent,
+     @UnsupportedAppUsage
+     QueuedInputEvent enqueueInputEvent(InputEvent event,
+             InputEventReceiver receiver, int flags, boolean processImmediately) {
+-        QueuedInputEvent q = obtainQueuedInputEvent(event, receiver, flags);
+-
+-        if (event instanceof MotionEvent) {
+-            MotionEvent me = (MotionEvent) event;
+-            if (me.getAction() == MotionEvent.ACTION_CANCEL) {
+-                EventLog.writeEvent(EventLogTags.VIEW_ENQUEUE_INPUT_EVENT, "Motion - Cancel",
+-                        getTitle().toString());
+-            }
+-        } else if (event instanceof KeyEvent) {
+-            KeyEvent ke = (KeyEvent) event;
+-            if (ke.isCanceled()) {
+-                EventLog.writeEvent(EventLogTags.VIEW_ENQUEUE_INPUT_EVENT, "Key - Cancel",
+-                        getTitle().toString());
+-            }
+-        }
+-        // Always enqueue the input event in order, regardless of its time stamp.
+-        // We do this because the application or the IME may inject key events
+-        // in response to touch events and we want to ensure that the injected keys
+-        // are processed in the order they were received and we cannot trust that
+-        // the time stamp of injected events are monotonic.
+-        QueuedInputEvent last = mPendingInputEventTail;
+-        if (last == null) {
+-            mPendingInputEventHead = q;
+-            mPendingInputEventTail = q;
+-        } else {
+-            last.mNext = q;
+-            mPendingInputEventTail = q;
+-        }
+-        mPendingInputEventCount += 1;
+-        Trace.traceCounter(Trace.TRACE_TAG_INPUT, mPendingInputEventQueueLengthCounterName,
+-                mPendingInputEventCount);
++        // CausalityGUI: opt-in boundary, including early returns/exceptions.
++        try (android.util.CausalityGuiTrace.Scope cgTrace =
++                android.util.CausalityGuiTrace.begin("ViewRoot", "enqueueInput", "event", event.getId(), event.getEventTimeNanos())) {
++            QueuedInputEvent q = obtainQueuedInputEvent(event, receiver, flags);
++
++            if (event instanceof MotionEvent) {
++                MotionEvent me = (MotionEvent) event;
++                if (me.getAction() == MotionEvent.ACTION_CANCEL) {
++                    EventLog.writeEvent(EventLogTags.VIEW_ENQUEUE_INPUT_EVENT, "Motion - Cancel",
++                            getTitle().toString());
++                }
++            } else if (event instanceof KeyEvent) {
++                KeyEvent ke = (KeyEvent) event;
++                if (ke.isCanceled()) {
++                    EventLog.writeEvent(EventLogTags.VIEW_ENQUEUE_INPUT_EVENT, "Key - Cancel",
++                            getTitle().toString());
++                }
++            }
++            // Always enqueue the input event in order, regardless of its time stamp.
++            // We do this because the application or the IME may inject key events
++            // in response to touch events and we want to ensure that the injected keys
++            // are processed in the order they were received and we cannot trust that
++            // the time stamp of injected events are monotonic.
++            QueuedInputEvent last = mPendingInputEventTail;
++            if (last == null) {
++                mPendingInputEventHead = q;
++                mPendingInputEventTail = q;
++            } else {
++                last.mNext = q;
++                mPendingInputEventTail = q;
++            }
++            mPendingInputEventCount += 1;
++            Trace.traceCounter(Trace.TRACE_TAG_INPUT, mPendingInputEventQueueLengthCounterName,
++                    mPendingInputEventCount);
+ 
+-        if (processImmediately) {
+-            doProcessInputEvents();
+-        } else {
+-            scheduleProcessInputEvents();
++            if (processImmediately) {
++                doProcessInputEvents();
++            } else {
++                scheduleProcessInputEvents();
++            }
++            cgTrace.result(0);
+         }
+         return q;
+     }
+@@ -10363,83 +10382,126 @@ public final class ViewRootImpl implements ViewParent,
+         }
+     }
+ 
+-    private void deliverInputEvent(QueuedInputEvent q) {
+-        Trace.asyncTraceBegin(Trace.TRACE_TAG_VIEW, "deliverInputEvent",
+-                q.mEvent.getId());
++    // CausalityGUI: identify the app/window without recording its potentially sensitive title.
++    private void noteCausalityWindowIdentity(android.util.CausalityGuiTrace.Scope trace) {
++        trace.note("package=" + mBasePackageName
++                + " root_instance=" + Integer.toHexString(System.identityHashCode(this))
++                + " window_type=" + mWindowAttributes.type
++                + " display_id=" + mDisplay.getDisplayId()
++                + " accessibility_window_id=" + mAttachInfo.mAccessibilityWindowId
++                + " window_focus=" + (mAttachInfo.mHasWindowFocus ? 1 : 0)
++                + " window_width=" + mWidth + " window_height=" + mHeight
++                + " window_left=" + mAttachInfo.mWindowLeft
++                + " window_top=" + mAttachInfo.mWindowTop
++                + " root_view_id=" + (mView == null ? View.NO_ID : mView.getId())
++                + " root_view_class=" + (mView == null ? "-" : mView.getClass().getName()));
++    }
+ 
+-        if (Trace.isTagEnabled(Trace.TRACE_TAG_VIEW)) {
+-            Trace.traceBegin(Trace.TRACE_TAG_VIEW, "deliverInputEvent src=0x"
+-                    + Integer.toHexString(q.mEvent.getSource()) + " eventTimeNano="
+-                    + q.mEvent.getEventTimeNanos() + " id=0x"
+-                    + Integer.toHexString(q.mEvent.getId()));
+-        }
+-        try {
+-            if (mInputEventConsistencyVerifier != null) {
+-                Trace.traceBegin(Trace.TRACE_TAG_VIEW, "verifyEventConsistency");
+-                try {
+-                    mInputEventConsistencyVerifier.onInputEvent(q.mEvent, 0);
+-                } finally {
+-                    Trace.traceEnd(Trace.TRACE_TAG_VIEW);
++    private void deliverInputEvent(QueuedInputEvent q) {
++        // CausalityGUI: opt-in boundary, including early returns/exceptions.
++        try (android.util.CausalityGuiTrace.Scope cgTrace =
++                android.util.CausalityGuiTrace.begin("ViewRoot", "deliverInput", "event", q.mEvent.getId(), q.mEvent.getEventTimeNanos())) {
++            if (cgTrace.enabled()) {
++                noteCausalityWindowIdentity(cgTrace);
++                cgTrace.note("source=" + q.mEvent.getSource()
++                        + " device_id=" + q.mEvent.getDeviceId()
++                        + " event_display_id=" + q.mEvent.getDisplayId()
++                        + " queue_flags=" + q.mFlags);
++                if (q.mEvent instanceof MotionEvent) {
++                    final MotionEvent motion = (MotionEvent) q.mEvent;
++                    cgTrace.note("action=" + motion.getActionMasked()
++                            + " pointer_count=" + motion.getPointerCount()
++                            + " local_x=" + motion.getX() + " local_y=" + motion.getY()
++                            + " raw_x=" + motion.getRawX() + " raw_y=" + motion.getRawY());
++                } else if (q.mEvent instanceof KeyEvent) {
++                    final KeyEvent key = (KeyEvent) q.mEvent;
++                    cgTrace.note("action=" + key.getAction() + " key_code=" + key.getKeyCode()
++                            + " repeat_count=" + key.getRepeatCount());
+                 }
+             }
++            Trace.asyncTraceBegin(Trace.TRACE_TAG_VIEW, "deliverInputEvent",
++                    q.mEvent.getId());
+ 
+-            InputStage stage;
+-            if (q.shouldSendToSynthesizer()) {
+-                stage = mSyntheticInputStage;
+-            } else {
+-                stage = q.shouldSkipIme() ? mFirstPostImeInputStage : mFirstInputStage;
++            if (Trace.isTagEnabled(Trace.TRACE_TAG_VIEW)) {
++                Trace.traceBegin(Trace.TRACE_TAG_VIEW, "deliverInputEvent src=0x"
++                        + Integer.toHexString(q.mEvent.getSource()) + " eventTimeNano="
++                        + q.mEvent.getEventTimeNanos() + " id=0x"
++                        + Integer.toHexString(q.mEvent.getId()));
+             }
++            try {
++                if (mInputEventConsistencyVerifier != null) {
++                    Trace.traceBegin(Trace.TRACE_TAG_VIEW, "verifyEventConsistency");
++                    try {
++                        mInputEventConsistencyVerifier.onInputEvent(q.mEvent, 0);
++                    } finally {
++                        Trace.traceEnd(Trace.TRACE_TAG_VIEW);
++                    }
++                }
+ 
+-            if (q.mEvent instanceof KeyEvent) {
+-                Trace.traceBegin(Trace.TRACE_TAG_VIEW, "preDispatchToUnhandledKeyManager");
+-                try {
+-                    mUnhandledKeyManager.preDispatch((KeyEvent) q.mEvent);
+-                } finally {
+-                    Trace.traceEnd(Trace.TRACE_TAG_VIEW);
++                InputStage stage;
++                if (q.shouldSendToSynthesizer()) {
++                    stage = mSyntheticInputStage;
++                } else {
++                    stage = q.shouldSkipIme() ? mFirstPostImeInputStage : mFirstInputStage;
+                 }
+-            }
+ 
+-            if (stage != null) {
+-                handleWindowFocusChanged();
+-                stage.deliver(q);
+-            } else {
+-                finishInputEvent(q);
++                if (q.mEvent instanceof KeyEvent) {
++                    Trace.traceBegin(Trace.TRACE_TAG_VIEW, "preDispatchToUnhandledKeyManager");
++                    try {
++                        mUnhandledKeyManager.preDispatch((KeyEvent) q.mEvent);
++                    } finally {
++                        Trace.traceEnd(Trace.TRACE_TAG_VIEW);
++                    }
++                }
++
++                if (stage != null) {
++                    handleWindowFocusChanged();
++                    stage.deliver(q);
++                } else {
++                    finishInputEvent(q);
++                }
++            } finally {
++                Trace.traceEnd(Trace.TRACE_TAG_VIEW);
+             }
+-        } finally {
+-            Trace.traceEnd(Trace.TRACE_TAG_VIEW);
++            cgTrace.result(0);
+         }
+     }
+ 
+     private void finishInputEvent(QueuedInputEvent q) {
+-        Trace.asyncTraceEnd(Trace.TRACE_TAG_VIEW, "deliverInputEvent",
+-                q.mEvent.getId());
+-
+-        if (q.mReceiver != null) {
+-            boolean handled = (q.mFlags & QueuedInputEvent.FLAG_FINISHED_HANDLED) != 0;
+-            boolean modified = (q.mFlags & QueuedInputEvent.FLAG_MODIFIED_FOR_COMPATIBILITY) != 0;
+-            if (modified) {
+-                Trace.traceBegin(Trace.TRACE_TAG_VIEW, "processInputEventBeforeFinish");
+-                InputEvent processedEvent;
+-                try {
+-                    processedEvent =
+-                            mInputCompatProcessor.processInputEventBeforeFinish(q.mEvent);
+-                } finally {
+-                    Trace.traceEnd(Trace.TRACE_TAG_VIEW);
++        // CausalityGUI: opt-in boundary, including early returns/exceptions.
++        try (android.util.CausalityGuiTrace.Scope cgTrace =
++                android.util.CausalityGuiTrace.begin("ViewRoot", "finishInput", "event", q.mEvent.getId(), (q.mFlags & QueuedInputEvent.FLAG_FINISHED_HANDLED) != 0 ? 1 : 0)) {
++            Trace.asyncTraceEnd(Trace.TRACE_TAG_VIEW, "deliverInputEvent",
++                    q.mEvent.getId());
++
++            if (q.mReceiver != null) {
++                boolean handled = (q.mFlags & QueuedInputEvent.FLAG_FINISHED_HANDLED) != 0;
++                boolean modified = (q.mFlags & QueuedInputEvent.FLAG_MODIFIED_FOR_COMPATIBILITY) != 0;
++                if (modified) {
++                    Trace.traceBegin(Trace.TRACE_TAG_VIEW, "processInputEventBeforeFinish");
++                    InputEvent processedEvent;
++                    try {
++                        processedEvent =
++                                mInputCompatProcessor.processInputEventBeforeFinish(q.mEvent);
++                    } finally {
++                        Trace.traceEnd(Trace.TRACE_TAG_VIEW);
++                    }
++                    if (processedEvent != null) {
++                        q.mReceiver.finishInputEvent(processedEvent, handled);
++                    }
++                } else {
++                    q.mReceiver.finishInputEvent(q.mEvent, handled);
+                 }
+-                if (processedEvent != null) {
+-                    q.mReceiver.finishInputEvent(processedEvent, handled);
++                if (q.mEvent instanceof KeyEvent) {
++                    logHandledSystemKey((KeyEvent) q.mEvent, handled);
+                 }
+             } else {
+-                q.mReceiver.finishInputEvent(q.mEvent, handled);
++                q.mEvent.recycleIfNeededAfterDispatch();
+             }
+-            if (q.mEvent instanceof KeyEvent) {
+-                logHandledSystemKey((KeyEvent) q.mEvent, handled);
+-            }
+-        } else {
+-            q.mEvent.recycleIfNeededAfterDispatch();
+-        }
+ 
+-        recycleQueuedInputEvent(q);
++            recycleQueuedInputEvent(q);
++            cgTrace.result(0);
++        }
+     }
+ 
+     private void logHandledSystemKey(KeyEvent event, boolean handled) {
+diff --git a/core/java/android/view/inputmethod/BaseInputConnection.java b/core/java/android/view/inputmethod/BaseInputConnection.java
+index 05aff6425..6f8fcee22 100644
+--- a/core/java/android/view/inputmethod/BaseInputConnection.java
++++ b/core/java/android/view/inputmethod/BaseInputConnection.java
+@@ -237,10 +237,15 @@ public class BaseInputConnection implements InputConnection {
+      */
+     @Override
+     public boolean commitText(CharSequence text, int newCursorPosition) {
+-        if (DEBUG) Log.v(TAG, "commitText(" + text + ", " + newCursorPosition + ")");
+-        replaceText(text, newCursorPosition, false);
+-        sendCurrentText();
+-        return true;
++        // CausalityGUI: argument metadata only; text contents are never logged.
++        try (android.util.CausalityGuiTrace.Scope cgTrace =
++                android.util.CausalityGuiTrace.begin("InputConnection", "commitText", "view", mTargetView == null ? -1 : mTargetView.getId(), newCursorPosition)) {
++            if (cgTrace.enabled()) cgTrace.note("view_instance=" + (mTargetView == null ? "-" : Integer.toHexString(System.identityHashCode(mTargetView))) + " fallback=" + (mFallbackMode ? 1 : 0) + " input_length=" + (text == null ? -1 : text.length()));
++            if (DEBUG) Log.v(TAG, "commitText(" + text + ", " + newCursorPosition + ")");
++            replaceText(text, newCursorPosition, false);
++            sendCurrentText();
++            return cgTrace.result(true);
++        }
+     }
+ 
+     /**
+@@ -260,68 +265,73 @@ public class BaseInputConnection implements InputConnection {
+      */
+     @Override
+     public boolean deleteSurroundingText(int beforeLength, int afterLength) {
+-        if (DEBUG) Log.v(TAG, "deleteSurroundingText(" + beforeLength + ", " + afterLength + ")");
+-        final Editable content = getEditable();
+-        if (content == null) return false;
++        // CausalityGUI: argument metadata only; text contents are never logged.
++        try (android.util.CausalityGuiTrace.Scope cgTrace =
++                android.util.CausalityGuiTrace.begin("InputConnection", "deleteSurroundingText", "view", mTargetView == null ? -1 : mTargetView.getId(), beforeLength)) {
++            if (cgTrace.enabled()) cgTrace.note("view_instance=" + (mTargetView == null ? "-" : Integer.toHexString(System.identityHashCode(mTargetView))) + " fallback=" + (mFallbackMode ? 1 : 0) + " before_length=" + beforeLength + " after_length=" + afterLength + " unit=utf16");
++            if (DEBUG) Log.v(TAG, "deleteSurroundingText(" + beforeLength + ", " + afterLength + ")");
++            final Editable content = getEditable();
++            if (content == null) return cgTrace.result(false);
+ 
+-        beginBatchEdit();
++            beginBatchEdit();
+ 
+-        int a = Selection.getSelectionStart(content);
+-        int b = Selection.getSelectionEnd(content);
++            int a = Selection.getSelectionStart(content);
++            int b = Selection.getSelectionEnd(content);
+ 
+-        if (a > b) {
+-            int tmp = a;
+-            a = b;
+-            b = tmp;
+-        }
++            if (a > b) {
++                int tmp = a;
++                a = b;
++                b = tmp;
++            }
+ 
+-        // Skip when the selection is not yet attached.
+-        if (a == -1 || b == -1) {
+-            endBatchEdit();
+-            return false;
+-        }
++            // Skip when the selection is not yet attached.
++            if (a == -1 || b == -1) {
++                endBatchEdit();
++                return cgTrace.result(false);
++            }
+ 
+-        // Ignore the composing text.
+-        int ca = getComposingSpanStart(content);
+-        int cb = getComposingSpanEnd(content);
+-        if (cb < ca) {
+-            int tmp = ca;
+-            ca = cb;
+-            cb = tmp;
+-        }
+-        if (ca != -1 && cb != -1) {
+-            if (ca < a) a = ca;
+-            if (cb > b) b = cb;
+-        }
++            // Ignore the composing text.
++            int ca = getComposingSpanStart(content);
++            int cb = getComposingSpanEnd(content);
++            if (cb < ca) {
++                int tmp = ca;
++                ca = cb;
++                cb = tmp;
++            }
++            if (ca != -1 && cb != -1) {
++                if (ca < a) a = ca;
++                if (cb > b) b = cb;
++            }
+ 
+-        int deleted = 0;
++            int deleted = 0;
+ 
+-        if (beforeLength > 0) {
+-            int start = a - beforeLength;
+-            if (start < 0) start = 0;
++            if (beforeLength > 0) {
++                int start = a - beforeLength;
++                if (start < 0) start = 0;
+ 
+-            final int numDeleteBefore = a - start;
+-            if (a >= 0 && numDeleteBefore > 0) {
+-                content.delete(start, a);
+-                deleted = numDeleteBefore;
++                final int numDeleteBefore = a - start;
++                if (a >= 0 && numDeleteBefore > 0) {
++                    content.delete(start, a);
++                    deleted = numDeleteBefore;
++                }
+             }
+-        }
+ 
+-        if (afterLength > 0) {
+-            b = b - deleted;
++            if (afterLength > 0) {
++                b = b - deleted;
+ 
+-            int end = b + afterLength;
+-            if (end > content.length()) end = content.length();
++                int end = b + afterLength;
++                if (end > content.length()) end = content.length();
+ 
+-            final int numDeleteAfter = end - b;
+-            if (b >= 0 && numDeleteAfter > 0) {
+-                content.delete(b, end);
++                final int numDeleteAfter = end - b;
++                if (b >= 0 && numDeleteAfter > 0) {
++                    content.delete(b, end);
++                }
+             }
+-        }
+ 
+-        endBatchEdit();
++            endBatchEdit();
+ 
+-        return true;
++            return cgTrace.result(true);
++        }
+     }
+ 
+     private static int INVALID_INDEX = -1;
+@@ -430,59 +440,64 @@ public class BaseInputConnection implements InputConnection {
+      */
+     @Override
+     public boolean deleteSurroundingTextInCodePoints(int beforeLength, int afterLength) {
+-        if (DEBUG) Log.v(TAG, "deleteSurroundingText " + beforeLength + " / " + afterLength);
+-        final Editable content = getEditable();
+-        if (content == null) return false;
++        // CausalityGUI: argument metadata only; text contents are never logged.
++        try (android.util.CausalityGuiTrace.Scope cgTrace =
++                android.util.CausalityGuiTrace.begin("InputConnection", "deleteSurroundingTextInCodePoints", "view", mTargetView == null ? -1 : mTargetView.getId(), beforeLength)) {
++            if (cgTrace.enabled()) cgTrace.note("view_instance=" + (mTargetView == null ? "-" : Integer.toHexString(System.identityHashCode(mTargetView))) + " fallback=" + (mFallbackMode ? 1 : 0) + " before_length=" + beforeLength + " after_length=" + afterLength + " unit=codepoints");
++            if (DEBUG) Log.v(TAG, "deleteSurroundingText " + beforeLength + " / " + afterLength);
++            final Editable content = getEditable();
++            if (content == null) return cgTrace.result(false);
+ 
+-        beginBatchEdit();
++            beginBatchEdit();
+ 
+-        int a = Selection.getSelectionStart(content);
+-        int b = Selection.getSelectionEnd(content);
++            int a = Selection.getSelectionStart(content);
++            int b = Selection.getSelectionEnd(content);
+ 
+-        if (a > b) {
+-            int tmp = a;
+-            a = b;
+-            b = tmp;
+-        }
++            if (a > b) {
++                int tmp = a;
++                a = b;
++                b = tmp;
++            }
+ 
+-        // Ignore the composing text.
+-        int ca = getComposingSpanStart(content);
+-        int cb = getComposingSpanEnd(content);
+-        if (cb < ca) {
+-            int tmp = ca;
+-            ca = cb;
+-            cb = tmp;
+-        }
+-        if (ca != -1 && cb != -1) {
+-            if (ca < a) a = ca;
+-            if (cb > b) b = cb;
+-        }
++            // Ignore the composing text.
++            int ca = getComposingSpanStart(content);
++            int cb = getComposingSpanEnd(content);
++            if (cb < ca) {
++                int tmp = ca;
++                ca = cb;
++                cb = tmp;
++            }
++            if (ca != -1 && cb != -1) {
++                if (ca < a) a = ca;
++                if (cb > b) b = cb;
++            }
+ 
+-        if (a >= 0 && b >= 0) {
+-            final int start = findIndexBackward(content, a, Math.max(beforeLength, 0));
+-            if (start != INVALID_INDEX) {
+-                final int end = findIndexForward(content, b, Math.max(afterLength, 0));
+-                if (end != INVALID_INDEX) {
+-                    final int numDeleteBefore = a - start;
+-                    if (numDeleteBefore > 0) {
+-                        content.delete(start, a);
+-                    }
+-                    final int numDeleteAfter = end - b;
+-                    if (numDeleteAfter > 0) {
+-                        content.delete(b - numDeleteBefore, end - numDeleteBefore);
++            if (a >= 0 && b >= 0) {
++                final int start = findIndexBackward(content, a, Math.max(beforeLength, 0));
++                if (start != INVALID_INDEX) {
++                    final int end = findIndexForward(content, b, Math.max(afterLength, 0));
++                    if (end != INVALID_INDEX) {
++                        final int numDeleteBefore = a - start;
++                        if (numDeleteBefore > 0) {
++                            content.delete(start, a);
++                        }
++                        final int numDeleteAfter = end - b;
++                        if (numDeleteAfter > 0) {
++                            content.delete(b - numDeleteBefore, end - numDeleteBefore);
++                        }
+                     }
+                 }
++                // NOTE: You may think we should return false here if start and/or end is INVALID_INDEX,
++                // but the truth is that IInputConnectionWrapper running in the middle of IPC calls
++                // always returns true to the IME without waiting for the completion of this method as
++                // IInputConnectionWrapper#isAtive() returns true.  This is actually why some methods
++                // including this method look like asynchronous calls from the IME.
+             }
+-            // NOTE: You may think we should return false here if start and/or end is INVALID_INDEX,
+-            // but the truth is that IInputConnectionWrapper running in the middle of IPC calls
+-            // always returns true to the IME without waiting for the completion of this method as
+-            // IInputConnectionWrapper#isAtive() returns true.  This is actually why some methods
+-            // including this method look like asynchronous calls from the IME.
+-        }
+ 
+-        endBatchEdit();
++            endBatchEdit();
+ 
+-        return true;
++            return cgTrace.result(true);
++        }
+     }
+ 
+     /**
+@@ -492,17 +507,22 @@ public class BaseInputConnection implements InputConnection {
+      */
+     @Override
+     public boolean finishComposingText() {
+-        if (DEBUG) Log.v(TAG, "finishComposingText");
+-        final Editable content = getEditable();
+-        if (content != null) {
+-            beginBatchEdit();
+-            removeComposingSpans(content);
+-            // Note: sendCurrentText does nothing unless mFallbackMode is set
+-            sendCurrentText();
+-            endBatchEdit();
+-            endComposingRegionEditInternal();
++        // CausalityGUI: argument metadata only; text contents are never logged.
++        try (android.util.CausalityGuiTrace.Scope cgTrace =
++                android.util.CausalityGuiTrace.begin("InputConnection", "finishComposingText", "view", mTargetView == null ? -1 : mTargetView.getId(), 0)) {
++            if (cgTrace.enabled()) cgTrace.note("view_instance=" + (mTargetView == null ? "-" : Integer.toHexString(System.identityHashCode(mTargetView))) + " fallback=" + (mFallbackMode ? 1 : 0));
++            if (DEBUG) Log.v(TAG, "finishComposingText");
++            final Editable content = getEditable();
++            if (content != null) {
++                beginBatchEdit();
++                removeComposingSpans(content);
++                // Note: sendCurrentText does nothing unless mFallbackMode is set
++                sendCurrentText();
++                endBatchEdit();
++                endComposingRegionEditInternal();
++            }
++            return cgTrace.result(true);
+         }
+-        return true;
+     }
+ 
+     /**
+@@ -739,9 +759,14 @@ public class BaseInputConnection implements InputConnection {
+      */
+     @Override
+     public boolean setComposingText(CharSequence text, int newCursorPosition) {
+-        if (DEBUG) Log.v(TAG, "setComposingText(" + text + ", " + newCursorPosition + ")");
+-        replaceText(text, newCursorPosition, true);
+-        return true;
++        // CausalityGUI: argument metadata only; text contents are never logged.
++        try (android.util.CausalityGuiTrace.Scope cgTrace =
++                android.util.CausalityGuiTrace.begin("InputConnection", "setComposingText", "view", mTargetView == null ? -1 : mTargetView.getId(), newCursorPosition)) {
++            if (cgTrace.enabled()) cgTrace.note("view_instance=" + (mTargetView == null ? "-" : Integer.toHexString(System.identityHashCode(mTargetView))) + " fallback=" + (mFallbackMode ? 1 : 0) + " input_length=" + (text == null ? -1 : text.length()));
++            if (DEBUG) Log.v(TAG, "setComposingText(" + text + ", " + newCursorPosition + ")");
++            replaceText(text, newCursorPosition, true);
++            return cgTrace.result(true);
++        }
+     }
+ 
+     @Override
+diff --git a/core/java/android/widget/TextView.java b/core/java/android/widget/TextView.java
+index 71a832d84..6fe1ad1c6 100644
+--- a/core/java/android/widget/TextView.java
++++ b/core/java/android/widget/TextView.java
+@@ -12811,15 +12811,21 @@ public class TextView extends View implements ViewTreeObserver.OnPreDrawListener
+      * through a thunk.
+      */
+     void sendOnTextChanged(CharSequence text, int start, int before, int after) {
+-        if (mListeners != null) {
+-            final ArrayList<TextWatcher> list = mListeners;
+-            final int count = list.size();
+-            for (int i = 0; i < count; i++) {
+-                list.get(i).onTextChanged(text, start, before, after);
++        // CausalityGUI: argument metadata only; text contents are never logged.
++        try (android.util.CausalityGuiTrace.Scope cgTrace =
++                android.util.CausalityGuiTrace.begin("TextView", "textChanged", "view", getId(), System.identityHashCode(this))) {
++            if (cgTrace.enabled()) cgTrace.note("view_instance=" + Integer.toHexString(System.identityHashCode(this)) + " new_length=" + (text == null ? -1 : text.length()) + " change_start=" + start + " removed_count=" + before + " added_count=" + after);
++            if (mListeners != null) {
++                final ArrayList<TextWatcher> list = mListeners;
++                final int count = list.size();
++                for (int i = 0; i < count; i++) {
++                    list.get(i).onTextChanged(text, start, before, after);
++                }
+             }
+-        }
+ 
+-        if (mEditor != null) mEditor.sendOnTextChanged(start, before, after);
++            if (mEditor != null) mEditor.sendOnTextChanged(start, before, after);
++            cgTrace.result(0);
++        }
+     }
+ 
+     /**
+diff --git a/libs/WindowManager/Shell/src/com/android/wm/shell/ShellTaskOrganizer.java b/libs/WindowManager/Shell/src/com/android/wm/shell/ShellTaskOrganizer.java
+index dfe76b854..c6da6c0d3 100644
+--- a/libs/WindowManager/Shell/src/com/android/wm/shell/ShellTaskOrganizer.java
++++ b/libs/WindowManager/Shell/src/com/android/wm/shell/ShellTaskOrganizer.java
+@@ -538,11 +538,16 @@ public class ShellTaskOrganizer extends TaskOrganizer {
+ 
+     @Override
+     public void onTaskAppeared(RunningTaskInfo taskInfo, SurfaceControl leash) {
+-        if (leash != null) {
+-            leash.setUnreleasedWarningCallSite("ShellTaskOrganizer.onTaskAppeared");
+-        }
+-        synchronized (mLock) {
+-            onTaskAppeared(new TaskAppearedInfo(taskInfo, leash));
++        // CausalityGUI: opt-in boundary, including early returns/exceptions.
++        try (android.util.CausalityGuiTrace.Scope cgTrace =
++                android.util.CausalityGuiTrace.begin("WMShell", "taskAppeared", "task", taskInfo.taskId, taskInfo.displayId)) {
++            if (leash != null) {
++                leash.setUnreleasedWarningCallSite("ShellTaskOrganizer.onTaskAppeared");
++            }
++            synchronized (mLock) {
++                onTaskAppeared(new TaskAppearedInfo(taskInfo, leash));
++            }
++            cgTrace.result(0);
+         }
+     }
+ 
+@@ -574,49 +579,53 @@ public class ShellTaskOrganizer extends TaskOrganizer {
+ 
+     @Override
+     public void onTaskInfoChanged(RunningTaskInfo taskInfo) {
+-        synchronized (mLock) {
+-            ProtoLog.v(WM_SHELL_TASK_ORG, "Task info changed taskId=%d", taskInfo.taskId);
+-
+-            if (mUnfoldAnimationController != null) {
+-                mUnfoldAnimationController.onTaskInfoChanged(taskInfo);
+-            }
++        // CausalityGUI: wrap the r34 implementation without changing its behavior.
++        try (android.util.CausalityGuiTrace.Scope cgTrace =
++                android.util.CausalityGuiTrace.begin("WMShell", "taskChanged", "task", taskInfo.taskId, taskInfo.displayId)) {
++            synchronized (mLock) {
++                ProtoLog.v(WM_SHELL_TASK_ORG, "Task info changed taskId=%d", taskInfo.taskId);
++
++                if (mUnfoldAnimationController != null) {
++                    mUnfoldAnimationController.onTaskInfoChanged(taskInfo);
++                }
+ 
+-            final TaskAppearedInfo data = mTasks.get(taskInfo.taskId);
+-            final TaskListener oldListener = getTaskListener(data.getTaskInfo());
+-            final TaskListener newListener = getTaskListener(taskInfo);
+-            mTasks.put(taskInfo.taskId, new TaskAppearedInfo(taskInfo, data.getLeash()));
+-            final boolean updated = updateTaskListenerIfNeeded(
+-                    taskInfo, data.getLeash(), oldListener, newListener);
+-            if (!updated && newListener != null) {
+-                newListener.onTaskInfoChanged(taskInfo);
+-            }
+-            notifyLocusVisibilityIfNeeded(taskInfo);
+-            if (updated || !taskInfo.equalsForCompatUi(data.getTaskInfo())) {
+-                // Notify the compat UI if the listener or task info changed.
+-                notifyCompatUI(taskInfo, newListener);
+-            }
+-            final boolean windowModeChanged =
+-                    data.getTaskInfo().getWindowingMode() != taskInfo.getWindowingMode();
+-            if (windowModeChanged
+-                    || hasFreeformConfigurationChanged(data.getTaskInfo(), taskInfo)) {
+-                mRecentTasks.ifPresent(recentTasks ->
+-                        recentTasks.onTaskRunningInfoChanged(taskInfo));
+-            }
+-            // TODO (b/207687679): Remove check for HOME once bug is fixed
+-            final boolean isFocusedOrHome = taskInfo.isFocused
+-                    || (taskInfo.topActivityType == WindowConfiguration.ACTIVITY_TYPE_HOME
+-                    && taskInfo.isVisible);
+-            final boolean focusTaskChanged = (mLastFocusedTaskInfo == null
+-                    || mLastFocusedTaskInfo.taskId != taskInfo.taskId
+-                    || mLastFocusedTaskInfo.getWindowingMode() != taskInfo.getWindowingMode())
+-                    && isFocusedOrHome;
+-            if (focusTaskChanged) {
+-                for (int i = 0; i < mFocusListeners.size(); i++) {
+-                    mFocusListeners.valueAt(i).onFocusTaskChanged(taskInfo);
++                final TaskAppearedInfo data = mTasks.get(taskInfo.taskId);
++                final TaskListener oldListener = getTaskListener(data.getTaskInfo());
++                final TaskListener newListener = getTaskListener(taskInfo);
++                mTasks.put(taskInfo.taskId, new TaskAppearedInfo(taskInfo, data.getLeash()));
++                final boolean updated = updateTaskListenerIfNeeded(
++                        taskInfo, data.getLeash(), oldListener, newListener);
++                if (!updated && newListener != null) {
++                    newListener.onTaskInfoChanged(taskInfo);
++                }
++                notifyLocusVisibilityIfNeeded(taskInfo);
++                if (updated || !taskInfo.equalsForCompatUi(data.getTaskInfo())) {
++                    // Notify the compat UI if the listener or task info changed.
++                    notifyCompatUI(taskInfo, newListener);
++                }
++                final boolean windowModeChanged =
++                        data.getTaskInfo().getWindowingMode() != taskInfo.getWindowingMode();
++                if (windowModeChanged
++                        || hasFreeformConfigurationChanged(data.getTaskInfo(), taskInfo)) {
++                    mRecentTasks.ifPresent(recentTasks ->
++                            recentTasks.onTaskRunningInfoChanged(taskInfo));
++                }
++                // TODO (b/207687679): Remove check for HOME once bug is fixed
++                final boolean isFocusedOrHome = taskInfo.isFocused
++                        || (taskInfo.topActivityType == WindowConfiguration.ACTIVITY_TYPE_HOME
++                        && taskInfo.isVisible);
++                final boolean focusTaskChanged = (mLastFocusedTaskInfo == null
++                        || mLastFocusedTaskInfo.taskId != taskInfo.taskId
++                        || mLastFocusedTaskInfo.getWindowingMode() != taskInfo.getWindowingMode())
++                        && isFocusedOrHome;
++                if (focusTaskChanged) {
++                    for (int i = 0; i < mFocusListeners.size(); i++) {
++                        mFocusListeners.valueAt(i).onFocusTaskChanged(taskInfo);
++                    }
++                    mLastFocusedTaskInfo = taskInfo;
+                 }
+-                mLastFocusedTaskInfo = taskInfo;
+             }
+-        }
++            }
+     }
+ 
+     private boolean hasFreeformConfigurationChanged(RunningTaskInfo oldTaskInfo,
+diff --git a/libs/hwui/pipeline/skia/SkiaPipeline.cpp b/libs/hwui/pipeline/skia/SkiaPipeline.cpp
+index dc669a5ec..040a9745f 100644
+--- a/libs/hwui/pipeline/skia/SkiaPipeline.cpp
++++ b/libs/hwui/pipeline/skia/SkiaPipeline.cpp
+@@ -14,6 +14,7 @@
+  * limitations under the License.
+  */
+ 
++#include <log/CausalityGuiTrace.h>
+ #include "pipeline/skia/SkiaPipeline.h"
+ 
+ #include <SkCanvas.h>
+@@ -350,6 +351,9 @@ void SkiaPipeline::renderFrame(const LayerUpdateQueue& layers, const SkRect& cli
+                                const std::vector<sp<RenderNode>>& nodes, bool opaque,
+                                const Rect& contentDrawBounds, sk_sp<SkSurface> surface,
+                                const SkMatrix& preTransform) {
++    // CausalityGUI: opt-in CPU boundary; no scheduling changes.
++    ::android::causality::GuiTraceScope cgTrace("Skia", "renderFrame", "render_nodes", nodes.size(), 0);
++
+     bool previousSkpEnabled = Properties::skpCaptureEnabled;
+     if (mPictureCapturedCallback) {
+         Properties::skpCaptureEnabled = true;
+diff --git a/libs/hwui/renderthread/CanvasContext.cpp b/libs/hwui/renderthread/CanvasContext.cpp
+index b36b8be10..c2849e43a 100644
+--- a/libs/hwui/renderthread/CanvasContext.cpp
++++ b/libs/hwui/renderthread/CanvasContext.cpp
+@@ -14,6 +14,7 @@
+  * limitations under the License.
+  */
+ 
++#include <log/CausalityGuiTrace.h>
+ #include "CanvasContext.h"
+ 
+ #include <apex/window.h>
+@@ -575,6 +576,9 @@ Frame CanvasContext::getFrame() {
+ }
+ 
+ void CanvasContext::draw(bool solelyTextureViewUpdates) {
++    // CausalityGUI: opt-in CPU boundary; no scheduling changes.
++    ::android::causality::GuiTraceScope cgTrace("HWUI", "render", "vsync", mCurrentFrameInfo ? mCurrentFrameInfo->get(FrameInfoIndex::FrameTimelineVsyncId) : 0, solelyTextureViewUpdates ? 1 : 0);
++
+ #ifdef __ANDROID__
+     if (auto grContext = getGrContext()) {
+         if (grContext->abandoned()) {
+@@ -608,6 +612,8 @@ void CanvasContext::draw(bool solelyTextureViewUpdates) {
+         return std::nullopt;
+     }();
+     if (skippedFrameReason) {
++        cgTrace.note("skipped=1 skip_reason=%d did_swap=0 did_draw=0",
++                     static_cast<int>(*skippedFrameReason));
+         mCurrentFrameInfo->setSkippedFrameReason(*skippedFrameReason);
+ 
+ #ifdef __ANDROID__
+@@ -650,6 +656,14 @@ void CanvasContext::draw(bool solelyTextureViewUpdates) {
+     }
+ 
+     uint64_t frameCompleteNr = getFrameNumber();
++    if (cgTrace.enabled()) {
++        cgTrace.note("input_id=%" PRId64 " frame_number=%" PRIu64
++                     " surface_id=%d dirty_left=%g dirty_top=%g dirty_right=%g dirty_bottom=%g",
++                     mCurrentFrameInfo->get(FrameInfoIndex::InputEventId), frameCompleteNr,
++                     mSurfaceControlGenerationId, static_cast<double>(dirty.left()),
++                     static_cast<double>(dirty.top()), static_cast<double>(dirty.right()),
++                     static_cast<double>(dirty.bottom()));
++    }
+ 
+     waitOnFences();
+ 
+@@ -742,6 +756,19 @@ void CanvasContext::draw(bool solelyTextureViewUpdates) {
+     }
+ 
+     mCurrentFrameInfo->markSwapBuffersCompleted();
++    cgTrace.result(error);
++    if (didSwap && didDraw && error == OK) cgTrace.output(frameCompleteNr);
++    if (cgTrace.enabled()) {
++        cgTrace.note("skipped=0 require_swap=%d did_swap=%d did_draw=%d error=%d"
++                     " command_submission_ns=%" PRId64 " swap_completed_ns=%" PRId64
++                     " dequeue_duration_ns=%" PRId64 " queue_duration_ns=%" PRId64
++                     " completion=cpu_submission",
++                     requireSwap, didSwap, didDraw, error,
++                     mCurrentFrameInfo->get(FrameInfoIndex::CommandSubmissionCompleted),
++                     mCurrentFrameInfo->get(FrameInfoIndex::SwapBuffersCompleted),
++                     mCurrentFrameInfo->get(FrameInfoIndex::DequeueBufferDuration),
++                     mCurrentFrameInfo->get(FrameInfoIndex::QueueBufferDuration));
++    }
+ 
+ #if LOG_FRAMETIME_MMA
+     float thisFrame = mCurrentFrameInfo->duration(FrameInfoIndex::IssueDrawCommandsStart,
+@@ -897,15 +924,23 @@ void CanvasContext::onSurfaceStatsAvailable(void* context, int32_t surfaceContro
+             instance->mRenderThread.getASurfaceControlFunctions();
+ 
+     nsecs_t gpuCompleteTime = functions.getAcquireTimeFunc(stats);
++    const nsecs_t reportedAcquireTime = gpuCompleteTime;
+     if (gpuCompleteTime == Fence::SIGNAL_TIME_PENDING) {
+         gpuCompleteTime = -1;
+     }
+     uint64_t frameNumber = functions.getFrameNumberFunc(stats);
++    ::android::causality::GuiTraceScope cgTrace("HWUI", "surfaceStats", "frame", frameNumber, surfaceControlId);
++    cgTrace.note("buffer_acquire_ns=%" PRId64 " gpu_completed_known=%d gpu_completed_ns=%" PRId64 " completion=surface_stats_callback",
++                 reportedAcquireTime, reportedAcquireTime > 0 && reportedAcquireTime != Fence::SIGNAL_TIME_PENDING, gpuCompleteTime);
+ 
+     FrameInfo* frameInfo = instance->getFrameInfoFromLastFew(frameNumber, surfaceControlId);
+ 
++    cgTrace.result(frameInfo != nullptr);
++    cgTrace.note("frame_info_found=%d", frameInfo != nullptr);
+     if (frameInfo != nullptr) {
+         std::scoped_lock lock(instance->mFrameInfoMutex);
++        if (cgTrace.enabled()) cgTrace.note("vsync_id=%" PRId64 " input_id=%" PRId64,
++                frameInfo->get(FrameInfoIndex::FrameTimelineVsyncId), frameInfo->get(FrameInfoIndex::InputEventId));
+         frameInfo->set(FrameInfoIndex::FrameCompleted) = std::max(gpuCompleteTime,
+                 frameInfo->get(FrameInfoIndex::SwapBuffersCompleted));
+         frameInfo->set(FrameInfoIndex::GpuCompleted) = std::max(
+diff --git a/libs/hwui/renderthread/DrawFrameTask.cpp b/libs/hwui/renderthread/DrawFrameTask.cpp
+index 826d00e1f..ca0a6ad9c 100644
+--- a/libs/hwui/renderthread/DrawFrameTask.cpp
++++ b/libs/hwui/renderthread/DrawFrameTask.cpp
+@@ -14,6 +14,7 @@
+  * limitations under the License.
+  */
+ 
++#include <log/CausalityGuiTrace.h>
+ #include "DrawFrameTask.h"
+ 
+ #include <gui/TraceUtils.h>
+@@ -70,12 +71,16 @@ void DrawFrameTask::removeLayerUpdate(DeferredLayerUpdater* layer) {
+ }
+ 
+ int DrawFrameTask::drawFrame() {
++    // CausalityGUI: opt-in CPU boundary; no scheduling changes.
++    ::android::causality::GuiTraceScope cgTrace("HWUI", "syncAndDraw", "vsync", mFrameInfo[static_cast<int>(FrameInfoIndex::FrameTimelineVsyncId)], 0);
++
+     LOG_ALWAYS_FATAL_IF(!mContext, "Cannot drawFrame with no CanvasContext!");
+ 
+     mSyncResult = SyncResult::OK;
+     mSyncQueued = systemTime(SYSTEM_TIME_MONOTONIC);
+     postAndWait();
+ 
++    cgTrace.result(mSyncResult);
+     return mSyncResult;
+ }
+ 
+@@ -88,6 +93,11 @@ void DrawFrameTask::postAndWait() {
+ 
+ void DrawFrameTask::run() {
+     const int64_t vsyncId = mFrameInfo[static_cast<int>(FrameInfoIndex::FrameTimelineVsyncId)];
++    // CausalityGUI: opt-in CPU boundary; no scheduling changes.
++    ::android::causality::GuiTraceScope cgTrace("HWUI", "drawFrame", "vsync", vsyncId, 0);
++
++    cgTrace.note("input_id=%" PRId64,
++            mFrameInfo[static_cast<int>(FrameInfoIndex::InputEventId)]);
+     ATRACE_FORMAT("DrawFrames %" PRId64, vsyncId);
+ 
+     mContext->setSyncDelayDuration(systemTime(SYSTEM_TIME_MONOTONIC) - mSyncQueued);
+@@ -106,6 +116,10 @@ void DrawFrameTask::run() {
+         canUnblockUiThread = syncFrameState(info);
+         canDrawThisFrame = !info.out.skippedFrameReason.has_value();
+         solelyTextureViewUpdates = info.out.solelyTextureViewUpdates;
++        cgTrace.note("can_draw=%d can_unblock_ui=%d skip_reason=%d texture_only=%d",
++                canDrawThisFrame, canUnblockUiThread,
++                info.out.skippedFrameReason ? static_cast<int>(*info.out.skippedFrameReason) : -1,
++                solelyTextureViewUpdates);
+ 
+         if (mFrameCommitCallback) {
+             mContext->addFrameCommitListener(std::move(mFrameCommitCallback));
+diff --git a/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowView.java b/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowView.java
+index bf672be3c..5267a8ecb 100644
+--- a/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowView.java
++++ b/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowView.java
+@@ -126,15 +126,19 @@ public class NotificationShadeWindowView extends WindowRootView {
+ 
+     @Override
+     public boolean dispatchTouchEvent(MotionEvent ev) {
+-        Boolean result = mInteractionEventHandler.handleDispatchTouchEvent(ev);
++        // CausalityGUI: opt-in boundary, including early returns/exceptions.
++        try (android.util.CausalityGuiTrace.Scope cgTrace =
++                android.util.CausalityGuiTrace.begin("SystemUI", "dispatchTouch", "event_time_ms", ev.getEventTime(), ev.getActionMasked())) {
++            Boolean result = mInteractionEventHandler.handleDispatchTouchEvent(ev);
+ 
+-        result = result != null ? result : super.dispatchTouchEvent(ev);
++            result = result != null ? result : super.dispatchTouchEvent(ev);
+ 
+-        TouchLogger.logDispatchTouch(TAG, ev, result);
++            TouchLogger.logDispatchTouch(TAG, ev, result);
+ 
+-        mInteractionEventHandler.dispatchTouchEventComplete();
++            mInteractionEventHandler.dispatchTouchEventComplete();
+ 
+-        return result;
++            return cgTrace.result(result);
++        }
+     }
+ 
+     @Override
+@@ -200,6 +204,16 @@ public class NotificationShadeWindowView extends WindowRootView {
+         }
+     }
+ 
++    @Override
++    protected void dispatchDraw(Canvas canvas) {
++        // CausalityGUI: children are drawn even when setWillNotDraw(true) skips onDraw.
++        try (android.util.CausalityGuiTrace.Scope cgTrace =
++                android.util.CausalityGuiTrace.begin("SystemUI", "draw", "size", getWidth(), getHeight())) {
++            super.dispatchDraw(canvas);
++            cgTrace.result(0);
++        }
++    }
++
+     @Override
+     public ActionMode startActionModeForChild(View originalView, ActionMode.Callback callback,
+             int type) {
+diff --git a/services/core/java/com/android/server/wm/RootWindowContainer.java b/services/core/java/com/android/server/wm/RootWindowContainer.java
+index a83b25eb0..15ef7426a 100644
+--- a/services/core/java/com/android/server/wm/RootWindowContainer.java
++++ b/services/core/java/com/android/server/wm/RootWindowContainer.java
+@@ -955,34 +955,40 @@ class RootWindowContainer extends WindowContainer<DisplayContent>
+     }
+ 
+     private void applySurfaceChangesTransaction() {
+-        // TODO(multi-display): Support these features on secondary screens.
+-        final DisplayContent defaultDc = mDefaultDisplay;
+-        final DisplayInfo defaultInfo = defaultDc.getDisplayInfo();
+-        final int defaultDw = defaultInfo.logicalWidth;
+-        final int defaultDh = defaultInfo.logicalHeight;
+-        final SurfaceControl.Transaction t = defaultDc.getSyncTransaction();
+-        if (mWmService.mWatermark != null) {
+-            mWmService.mWatermark.positionSurface(defaultDw, defaultDh, t);
+-        }
+-        if (mWmService.mStrictModeFlash != null) {
+-            mWmService.mStrictModeFlash.positionSurface(defaultDw, defaultDh, t);
+-        }
+-        if (mWmService.mEmulatorDisplayOverlay != null) {
+-            mWmService.mEmulatorDisplayOverlay.positionSurface(defaultDw, defaultDh,
+-                    defaultDc.getRotation(), t);
+-        }
++        // CausalityGUI: opt-in boundary, including early returns/exceptions.
++        try (android.util.CausalityGuiTrace.Scope cgTrace =
++                android.util.CausalityGuiTrace.begin("WindowManager", "surfacePlacement", "placement", 0, mChildren.size())) {
++            // TODO(multi-display): Support these features on secondary screens.
++            final DisplayContent defaultDc = mDefaultDisplay;
++            final DisplayInfo defaultInfo = defaultDc.getDisplayInfo();
++            final int defaultDw = defaultInfo.logicalWidth;
++            final int defaultDh = defaultInfo.logicalHeight;
++            final SurfaceControl.Transaction t = defaultDc.getSyncTransaction();
++            if (cgTrace.enabled()) cgTrace.note("transaction_id=" + t.getId());
++            if (mWmService.mWatermark != null) {
++                mWmService.mWatermark.positionSurface(defaultDw, defaultDh, t);
++            }
++            if (mWmService.mStrictModeFlash != null) {
++                mWmService.mStrictModeFlash.positionSurface(defaultDw, defaultDh, t);
++            }
++            if (mWmService.mEmulatorDisplayOverlay != null) {
++                mWmService.mEmulatorDisplayOverlay.positionSurface(defaultDw, defaultDh,
++                        defaultDc.getRotation(), t);
++            }
+ 
+-        final int count = mChildren.size();
+-        for (int j = 0; j < count; ++j) {
+-            final DisplayContent dc = mChildren.get(j);
+-            dc.applySurfaceChangesTransaction();
+-            mDisplayTransactions.append(dc.mDisplayId, dc.getSyncTransaction());
+-        }
++            final int count = mChildren.size();
++            for (int j = 0; j < count; ++j) {
++                final DisplayContent dc = mChildren.get(j);
++                dc.applySurfaceChangesTransaction();
++                mDisplayTransactions.append(dc.mDisplayId, dc.getSyncTransaction());
++            }
+ 
+-        // Give the display manager a chance to adjust properties like display rotation if it needs
+-        // to.
+-        mWmService.mDisplayManagerInternal.performTraversal(t, mDisplayTransactions);
+-        mDisplayTransactions.clear();
++            // Give the display manager a chance to adjust properties like display rotation if it needs
++            // to.
++            mWmService.mDisplayManagerInternal.performTraversal(t, mDisplayTransactions);
++            mDisplayTransactions.clear();
++            cgTrace.result(0);
++        }
+     }
+ 
+     /**
+diff --git a/services/core/java/com/android/server/wm/WindowManagerService.java b/services/core/java/com/android/server/wm/WindowManagerService.java
+index 866798dee..e11a11264 100644
+--- a/services/core/java/com/android/server/wm/WindowManagerService.java
++++ b/services/core/java/com/android/server/wm/WindowManagerService.java
+@@ -2280,422 +2280,428 @@ public class WindowManagerService extends IWindowManager.Stub
+     public int relayoutWindow(Session session, IWindow client, LayoutParams attrs,
+             int requestedWidth, int requestedHeight, int viewVisibility, int flags, int seq,
+             int lastSyncSeqId, WindowRelayoutResult outRelayoutResult) {
+-        final ClientWindowFrames outFrames;
+-        final MergedConfiguration outMergedConfiguration;
+-        final SurfaceControl outSurfaceControl;
+-        final InsetsState outInsetsState;
+-        final InsetsSourceControl.Array outActiveControls;
+-        if (outRelayoutResult != null) {
+-            outFrames = outRelayoutResult.frames;
+-            outMergedConfiguration = outRelayoutResult.mergedConfiguration;
+-            outSurfaceControl = outRelayoutResult.surfaceControl;
+-            outInsetsState = outRelayoutResult.insetsState;
+-            outActiveControls = outRelayoutResult.activeControls;
+-        } else {
+-            outFrames = null;
+-            outMergedConfiguration = null;
+-            outSurfaceControl = null;
+-            outInsetsState = null;
+-            outActiveControls = null;
+-        }
+-
+-        if (outActiveControls != null) {
+-            outActiveControls.set(null, false /* copyControls */);
+-        }
+-        int result = 0;
+-        boolean configChanged = false;
+-        final int pid = Binder.getCallingPid();
+-        final int uid = Binder.getCallingUid();
+-        final long origId = Binder.clearCallingIdentity();
+-        synchronized (mGlobalLock) {
+-            final WindowState win = windowForClientLocked(session, client, false);
+-            if (win == null) {
+-                return 0;
+-            }
+-            if (win.mRelayoutSeq < seq) {
+-                win.mRelayoutSeq = seq;
+-            } else if (win.mRelayoutSeq > seq) {
+-                return 0;
++        // CausalityGUI: wrap the r34 implementation without changing its behavior.
++        try (android.util.CausalityGuiTrace.Scope cgTrace =
++                android.util.CausalityGuiTrace.begin("WindowManager", "relayout", "client_pid", session.mPid, seq)) {
++            if (cgTrace.enabled()) cgTrace.note("requested_width=" + requestedWidth
++                    + " requested_height=" + requestedHeight + " view_visibility=" + viewVisibility);
++            final ClientWindowFrames outFrames;
++            final MergedConfiguration outMergedConfiguration;
++            final SurfaceControl outSurfaceControl;
++            final InsetsState outInsetsState;
++            final InsetsSourceControl.Array outActiveControls;
++            if (outRelayoutResult != null) {
++                outFrames = outRelayoutResult.frames;
++                outMergedConfiguration = outRelayoutResult.mergedConfiguration;
++                outSurfaceControl = outRelayoutResult.surfaceControl;
++                outInsetsState = outRelayoutResult.insetsState;
++                outActiveControls = outRelayoutResult.activeControls;
++            } else {
++                outFrames = null;
++                outMergedConfiguration = null;
++                outSurfaceControl = null;
++                outInsetsState = null;
++                outActiveControls = null;
+             }
+ 
+-            if (win.cancelAndRedraw() && win.mPrepareSyncSeqId <= lastSyncSeqId) {
+-                // The client has reported the sync draw, but we haven't finished it yet.
+-                // Don't let the client perform a non-sync draw at this time.
+-                result |= RELAYOUT_RES_CANCEL_AND_REDRAW;
++            if (outActiveControls != null) {
++                outActiveControls.set(null, false /* copyControls */);
+             }
++            int result = 0;
++            boolean configChanged = false;
++            final int pid = Binder.getCallingPid();
++            final int uid = Binder.getCallingUid();
++            final long origId = Binder.clearCallingIdentity();
++            synchronized (mGlobalLock) {
++                final WindowState win = windowForClientLocked(session, client, false);
++                if (win == null) {
++                    return 0;
++                }
++                if (win.mRelayoutSeq < seq) {
++                    win.mRelayoutSeq = seq;
++                } else if (win.mRelayoutSeq > seq) {
++                    return 0;
++                }
+ 
+-            final DisplayContent displayContent = win.getDisplayContent();
+-            final DisplayPolicy displayPolicy = displayContent.getDisplayPolicy();
++                if (win.cancelAndRedraw() && win.mPrepareSyncSeqId <= lastSyncSeqId) {
++                    // The client has reported the sync draw, but we haven't finished it yet.
++                    // Don't let the client perform a non-sync draw at this time.
++                    result |= RELAYOUT_RES_CANCEL_AND_REDRAW;
++                }
+ 
+-            WindowStateAnimator winAnimator = win.mWinAnimator;
+-            if (viewVisibility != View.GONE) {
+-                win.setRequestedSize(requestedWidth, requestedHeight);
+-            }
+-
+-            int attrChanges = 0;
+-            int flagChanges = 0;
+-            int privateFlagChanges = 0;
+-            if (attrs != null) {
+-                displayPolicy.adjustWindowParamsLw(win, attrs);
+-                attrs.flags = sanitizeFlagSlippery(attrs.flags, win.getName(), uid, pid);
+-                attrs.inputFeatures = sanitizeInputFeatures(attrs.inputFeatures, win.getName(), uid,
+-                        pid, win.isTrustedOverlay());
+-                int disableFlags =
+-                        (attrs.systemUiVisibility | attrs.subtreeSystemUiVisibility) & DISABLE_MASK;
+-                if (disableFlags != 0 && !hasStatusBarPermission(pid, uid)) {
+-                    disableFlags = 0;
+-                }
+-                win.mDisableFlags = disableFlags;
+-                if (win.mAttrs.type != attrs.type) {
+-                    throw new IllegalArgumentException(
+-                            "Window type can not be changed after the window is added.");
++                final DisplayContent displayContent = win.getDisplayContent();
++                final DisplayPolicy displayPolicy = displayContent.getDisplayPolicy();
++
++                WindowStateAnimator winAnimator = win.mWinAnimator;
++                if (viewVisibility != View.GONE) {
++                    win.setRequestedSize(requestedWidth, requestedHeight);
+                 }
+-                if (!(win.mAttrs.providedInsets == null && attrs.providedInsets == null)) {
+-                    if (win.mAttrs.providedInsets == null || attrs.providedInsets == null
+-                            || (win.mAttrs.providedInsets.length != attrs.providedInsets.length)) {
++
++                int attrChanges = 0;
++                int flagChanges = 0;
++                int privateFlagChanges = 0;
++                if (attrs != null) {
++                    displayPolicy.adjustWindowParamsLw(win, attrs);
++                    attrs.flags = sanitizeFlagSlippery(attrs.flags, win.getName(), uid, pid);
++                    attrs.inputFeatures = sanitizeInputFeatures(attrs.inputFeatures, win.getName(), uid,
++                            pid, win.isTrustedOverlay());
++                    int disableFlags =
++                            (attrs.systemUiVisibility | attrs.subtreeSystemUiVisibility) & DISABLE_MASK;
++                    if (disableFlags != 0 && !hasStatusBarPermission(pid, uid)) {
++                        disableFlags = 0;
++                    }
++                    win.mDisableFlags = disableFlags;
++                    if (win.mAttrs.type != attrs.type) {
+                         throw new IllegalArgumentException(
+-                                "Insets amount can not be changed after the window is added.");
+-                    } else {
+-                        final int insetsTypes = attrs.providedInsets.length;
+-                        for (int i = 0; i < insetsTypes; i++) {
+-                            if (!win.mAttrs.providedInsets[i].idEquals(attrs.providedInsets[i])) {
+-                                throw new IllegalArgumentException(
+-                                        "Insets ID can not be changed after the window is added.");
+-                            }
+-                            final InsetsFrameProvider.InsetsSizeOverride[] overrides =
+-                                    win.mAttrs.providedInsets[i].getInsetsSizeOverrides();
+-                            final InsetsFrameProvider.InsetsSizeOverride[] newOverrides =
+-                                    attrs.providedInsets[i].getInsetsSizeOverrides();
+-                            if (!(overrides == null && newOverrides == null)) {
+-                                if (overrides == null || newOverrides == null
+-                                        || (overrides.length != newOverrides.length)) {
++                                "Window type can not be changed after the window is added.");
++                    }
++                    if (!(win.mAttrs.providedInsets == null && attrs.providedInsets == null)) {
++                        if (win.mAttrs.providedInsets == null || attrs.providedInsets == null
++                                || (win.mAttrs.providedInsets.length != attrs.providedInsets.length)) {
++                            throw new IllegalArgumentException(
++                                    "Insets amount can not be changed after the window is added.");
++                        } else {
++                            final int insetsTypes = attrs.providedInsets.length;
++                            for (int i = 0; i < insetsTypes; i++) {
++                                if (!win.mAttrs.providedInsets[i].idEquals(attrs.providedInsets[i])) {
+                                     throw new IllegalArgumentException(
+-                                            "Insets override types can not be changed after the "
+-                                                    + "window is added.");
+-                                } else {
+-                                    final int overrideTypes = overrides.length;
+-                                    for (int j = 0; j < overrideTypes; j++) {
+-                                        if (overrides[j].getWindowType()
+-                                                != newOverrides[j].getWindowType()) {
+-                                            throw new IllegalArgumentException(
+-                                                    "Insets override types can not be changed after"
+-                                                            + " the window is added.");
++                                            "Insets ID can not be changed after the window is added.");
++                                }
++                                final InsetsFrameProvider.InsetsSizeOverride[] overrides =
++                                        win.mAttrs.providedInsets[i].getInsetsSizeOverrides();
++                                final InsetsFrameProvider.InsetsSizeOverride[] newOverrides =
++                                        attrs.providedInsets[i].getInsetsSizeOverrides();
++                                if (!(overrides == null && newOverrides == null)) {
++                                    if (overrides == null || newOverrides == null
++                                            || (overrides.length != newOverrides.length)) {
++                                        throw new IllegalArgumentException(
++                                                "Insets override types can not be changed after the "
++                                                        + "window is added.");
++                                    } else {
++                                        final int overrideTypes = overrides.length;
++                                        for (int j = 0; j < overrideTypes; j++) {
++                                            if (overrides[j].getWindowType()
++                                                    != newOverrides[j].getWindowType()) {
++                                                throw new IllegalArgumentException(
++                                                        "Insets override types can not be changed after"
++                                                                + " the window is added.");
++                                            }
+                                         }
+                                     }
+                                 }
+                             }
+                         }
+                     }
+-                }
+ 
+-                final boolean wasTrustedOverlay = win.isWindowTrustedOverlay();
+-                flagChanges = win.mAttrs.flags ^ attrs.flags;
+-                privateFlagChanges = win.mAttrs.privateFlags ^ attrs.privateFlags;
+-                attrChanges = win.mAttrs.copyFrom(attrs);
+-                final boolean layoutChanged =
+-                        (attrChanges & WindowManager.LayoutParams.LAYOUT_CHANGED) != 0;
+-                if (layoutChanged || (attrChanges
+-                        & WindowManager.LayoutParams.SYSTEM_UI_VISIBILITY_CHANGED) != 0) {
+-                    win.mLayoutNeeded = true;
+-                }
+-                if (layoutChanged && win.providesDisplayDecorInsets()) {
+-                    configChanged = displayPolicy.updateDecorInsetsInfo();
+-                }
+-                if (wasTrustedOverlay != win.isWindowTrustedOverlay()) {
+-                    win.updateTrustedOverlay();
+-                }
+-                if (win.mActivityRecord != null && ((flagChanges & FLAG_SHOW_WHEN_LOCKED) != 0
+-                        || (flagChanges & FLAG_DISMISS_KEYGUARD) != 0)) {
+-                    win.mActivityRecord.checkKeyguardFlagsChanged();
+-                }
++                    final boolean wasTrustedOverlay = win.isWindowTrustedOverlay();
++                    flagChanges = win.mAttrs.flags ^ attrs.flags;
++                    privateFlagChanges = win.mAttrs.privateFlags ^ attrs.privateFlags;
++                    attrChanges = win.mAttrs.copyFrom(attrs);
++                    final boolean layoutChanged =
++                            (attrChanges & WindowManager.LayoutParams.LAYOUT_CHANGED) != 0;
++                    if (layoutChanged || (attrChanges
++                            & WindowManager.LayoutParams.SYSTEM_UI_VISIBILITY_CHANGED) != 0) {
++                        win.mLayoutNeeded = true;
++                    }
++                    if (layoutChanged && win.providesDisplayDecorInsets()) {
++                        configChanged = displayPolicy.updateDecorInsetsInfo();
++                    }
++                    if (wasTrustedOverlay != win.isWindowTrustedOverlay()) {
++                        win.updateTrustedOverlay();
++                    }
++                    if (win.mActivityRecord != null && ((flagChanges & FLAG_SHOW_WHEN_LOCKED) != 0
++                            || (flagChanges & FLAG_DISMISS_KEYGUARD) != 0)) {
++                        win.mActivityRecord.checkKeyguardFlagsChanged();
++                    }
+ 
+-                if ((privateFlagChanges & SYSTEM_FLAG_HIDE_NON_SYSTEM_OVERLAY_WINDOWS) != 0) {
+-                    updateNonSystemOverlayWindowsVisibilityIfNeeded(
+-                            win, win.mWinAnimator.getShown());
+-                }
+-                if (!setScPropertiesInClient()) {
+-                    if ((attrChanges & (WindowManager.LayoutParams.PRIVATE_FLAGS_CHANGED)) != 0) {
+-                        winAnimator.setColorSpaceAgnosticLocked((win.mAttrs.privateFlags
+-                                & WindowManager.LayoutParams.PRIVATE_FLAG_COLOR_SPACE_AGNOSTIC)
+-                                != 0);
++                    if ((privateFlagChanges & SYSTEM_FLAG_HIDE_NON_SYSTEM_OVERLAY_WINDOWS) != 0) {
++                        updateNonSystemOverlayWindowsVisibilityIfNeeded(
++                                win, win.mWinAnimator.getShown());
+                     }
+-                }
+-                // See if the DisplayWindowPolicyController wants to keep the activity on the window
+-                if (displayContent.mDwpcHelper.hasController()
+-                        && win.mActivityRecord != null && (!win.mRelayoutCalled || flagChanges != 0
+-                        || privateFlagChanges != 0)) {
+-                    int newOrChangedFlags = !win.mRelayoutCalled ? win.mAttrs.flags : flagChanges;
+-                    int newOrChangedPrivateFlags =
+-                            !win.mRelayoutCalled ? win.mAttrs.privateFlags : privateFlagChanges;
+-
+-                    if (!displayContent.mDwpcHelper.keepActivityOnWindowFlagsChanged(
+-                            win.mActivityRecord.info, newOrChangedFlags, newOrChangedPrivateFlags,
+-                            win.mAttrs.flags,
+-                            win.mAttrs.privateFlags)) {
+-                        mH.sendMessage(mH.obtainMessage(H.REPARENT_TASK_TO_DEFAULT_DISPLAY,
+-                                win.mActivityRecord.getTask()));
+-                        Slog.w(TAG_WM, "Activity " + win.mActivityRecord + " window flag changed,"
+-                                + " can't remain on display " + displayContent.getDisplayId());
+-                        return 0;
++                    if (!setScPropertiesInClient()) {
++                        if ((attrChanges & (WindowManager.LayoutParams.PRIVATE_FLAGS_CHANGED)) != 0) {
++                            winAnimator.setColorSpaceAgnosticLocked((win.mAttrs.privateFlags
++                                    & WindowManager.LayoutParams.PRIVATE_FLAG_COLOR_SPACE_AGNOSTIC)
++                                    != 0);
++                        }
++                    }
++                    // See if the DisplayWindowPolicyController wants to keep the activity on the window
++                    if (displayContent.mDwpcHelper.hasController()
++                            && win.mActivityRecord != null && (!win.mRelayoutCalled || flagChanges != 0
++                            || privateFlagChanges != 0)) {
++                        int newOrChangedFlags = !win.mRelayoutCalled ? win.mAttrs.flags : flagChanges;
++                        int newOrChangedPrivateFlags =
++                                !win.mRelayoutCalled ? win.mAttrs.privateFlags : privateFlagChanges;
++
++                        if (!displayContent.mDwpcHelper.keepActivityOnWindowFlagsChanged(
++                                win.mActivityRecord.info, newOrChangedFlags, newOrChangedPrivateFlags,
++                                win.mAttrs.flags,
++                                win.mAttrs.privateFlags)) {
++                            mH.sendMessage(mH.obtainMessage(H.REPARENT_TASK_TO_DEFAULT_DISPLAY,
++                                    win.mActivityRecord.getTask()));
++                            Slog.w(TAG_WM, "Activity " + win.mActivityRecord + " window flag changed,"
++                                    + " can't remain on display " + displayContent.getDisplayId());
++                            return 0;
++                        }
+                     }
+                 }
+-            }
+ 
+-            if (DEBUG_LAYOUT) Slog.v(TAG_WM, "Relayout " + win + ": viewVisibility=" + viewVisibility
+-                    + " req=" + requestedWidth + "x" + requestedHeight + " " + win.mAttrs);
+-            if ((attrChanges & WindowManager.LayoutParams.ALPHA_CHANGED) != 0) {
+-                winAnimator.mAlpha = attrs.alpha;
+-            }
+-            win.setWindowScale(win.mRequestedWidth, win.mRequestedHeight);
+-
+-            if (win.mAttrs.surfaceInsets.left != 0
+-                    || win.mAttrs.surfaceInsets.top != 0
+-                    || win.mAttrs.surfaceInsets.right != 0
+-                    || win.mAttrs.surfaceInsets.bottom != 0) {
+-                winAnimator.setOpaqueLocked(false);
+-            }
+-
+-            final int oldVisibility = win.mViewVisibility;
+-
+-            // If the window is becoming visible, visibleOrAdding may change which may in turn
+-            // change the IME target.
+-            final boolean becameVisible =
+-                    (oldVisibility == View.INVISIBLE || oldVisibility == View.GONE)
+-                            && viewVisibility == View.VISIBLE;
+-            boolean imMayMove = (flagChanges & (FLAG_ALT_FOCUSABLE_IM | FLAG_NOT_FOCUSABLE)) != 0
+-                    || becameVisible;
+-            boolean focusMayChange = win.mViewVisibility != viewVisibility
+-                    || ((flagChanges & FLAG_NOT_FOCUSABLE) != 0)
+-                    || (!win.mRelayoutCalled);
+-
+-            boolean wallpaperMayMove = win.mViewVisibility != viewVisibility
+-                    && win.hasWallpaper();
+-            wallpaperMayMove |= (flagChanges & FLAG_SHOW_WALLPAPER) != 0;
+-            if ((flagChanges & FLAG_SECURE) != 0) {
+-                win.setSecureLocked(win.isSecureLocked());
+-            }
+-
+-            final boolean wasVisible = win.isVisible();
+-
+-            win.mRelayoutCalled = true;
+-            win.mInRelayout = true;
+-
+-            win.setViewVisibility(viewVisibility);
+-            ProtoLog.i(WM_DEBUG_SCREEN_ON,
+-                    "Relayout %s: oldVis=%d newVis=%d. %s", win, oldVisibility,
+-                            viewVisibility, new RuntimeException().fillInStackTrace());
+-            if (becameVisible) {
+-                onWindowVisible(win);
+-            }
+-
+-            win.setDisplayLayoutNeeded();
+-            win.mGivenInsetsPending = (flags & WindowManagerGlobal.RELAYOUT_INSETS_PENDING) != 0;
+-
+-            // We should only relayout if the view is visible, it is a starting window, or the
+-            // associated appToken is not hidden.
+-            final boolean shouldRelayout = viewVisibility == View.VISIBLE &&
+-                    (win.mActivityRecord == null || win.mAttrs.type == TYPE_APPLICATION_STARTING
+-                            || win.mActivityRecord.isClientVisible());
+-
+-            // If we are not currently running the exit animation, we need to see about starting
+-            // one.
+-            // This must be called before the call to performSurfacePlacement.
+-            if (!shouldRelayout && winAnimator.hasSurface() && !win.mAnimatingExit) {
+-                if (DEBUG_VISIBILITY) {
+-                    Slog.i(TAG_WM,
+-                            "Relayout invis " + win + ": mAnimatingExit=" + win.mAnimatingExit);
+-                }
+-                result |= RELAYOUT_RES_SURFACE_CHANGED;
+-                // When FLAG_SHOW_WALLPAPER flag is removed from a window, we usually set a flag
+-                // in DC#pendingLayoutChanges and update the wallpaper target later.
+-                // However it's possible that FLAG_SHOW_WALLPAPER flag is removed from a window
+-                // when the window is about to exit, so we update the wallpaper target
+-                // immediately here. Otherwise this window will be stuck in exiting and its
+-                // surface remains on the screen.
+-                // TODO(b/189856716): Allow destroying surface even if it belongs to the
+-                //  keyguard target.
+-                if (wallpaperMayMove) {
+-                    displayContent.mWallpaperController.adjustWallpaperWindows();
++                if (DEBUG_LAYOUT) Slog.v(TAG_WM, "Relayout " + win + ": viewVisibility=" + viewVisibility
++                        + " req=" + requestedWidth + "x" + requestedHeight + " " + win.mAttrs);
++                if ((attrChanges & WindowManager.LayoutParams.ALPHA_CHANGED) != 0) {
++                    winAnimator.mAlpha = attrs.alpha;
+                 }
+-                tryStartExitingAnimation(win, winAnimator);
+-            }
+-
+-            // Create surfaceControl before surface placement otherwise layout will be skipped
+-            // (because WS.isGoneForLayout() is true when there is no surface.
+-            if (shouldRelayout && outSurfaceControl != null) {
+-                try {
+-                    result = createSurfaceControl(outSurfaceControl, result, win, winAnimator);
+-                } catch (Exception e) {
+-                    displayContent.getInputMonitor().updateInputWindowsLw(true /*force*/);
++                win.setWindowScale(win.mRequestedWidth, win.mRequestedHeight);
+ 
+-                    ProtoLog.w(WM_ERROR,
+-                            "Exception thrown when creating surface for client %s (%s). %s",
+-                            client, win.mAttrs.getTitle(), e);
+-                    Binder.restoreCallingIdentity(origId);
+-                    return 0;
++                if (win.mAttrs.surfaceInsets.left != 0
++                        || win.mAttrs.surfaceInsets.top != 0
++                        || win.mAttrs.surfaceInsets.right != 0
++                        || win.mAttrs.surfaceInsets.bottom != 0) {
++                    winAnimator.setOpaqueLocked(false);
+                 }
+-            }
+ 
+-            // We may be deferring layout passes at the moment, but since the client is interested
+-            // in the new out values right now we need to force a layout.
+-            mWindowPlacerLocked.performSurfacePlacement(true /* force */);
++                final int oldVisibility = win.mViewVisibility;
++
++                // If the window is becoming visible, visibleOrAdding may change which may in turn
++                // change the IME target.
++                final boolean becameVisible =
++                        (oldVisibility == View.INVISIBLE || oldVisibility == View.GONE)
++                                && viewVisibility == View.VISIBLE;
++                boolean imMayMove = (flagChanges & (FLAG_ALT_FOCUSABLE_IM | FLAG_NOT_FOCUSABLE)) != 0
++                        || becameVisible;
++                boolean focusMayChange = win.mViewVisibility != viewVisibility
++                        || ((flagChanges & FLAG_NOT_FOCUSABLE) != 0)
++                        || (!win.mRelayoutCalled);
++
++                boolean wallpaperMayMove = win.mViewVisibility != viewVisibility
++                        && win.hasWallpaper();
++                wallpaperMayMove |= (flagChanges & FLAG_SHOW_WALLPAPER) != 0;
++                if ((flagChanges & FLAG_SECURE) != 0) {
++                    win.setSecureLocked(win.isSecureLocked());
++                }
+ 
+-            if (shouldRelayout) {
+-                Trace.traceBegin(TRACE_TAG_WINDOW_MANAGER, "relayoutWindow: viewVisibility_1");
++                final boolean wasVisible = win.isVisible();
+ 
+-                result = win.relayoutVisibleWindow(result);
++                win.mRelayoutCalled = true;
++                win.mInRelayout = true;
+ 
+-                if ((result & WindowManagerGlobal.RELAYOUT_RES_FIRST_TIME) != 0) {
+-                    focusMayChange = true;
++                win.setViewVisibility(viewVisibility);
++                ProtoLog.i(WM_DEBUG_SCREEN_ON,
++                        "Relayout %s: oldVis=%d newVis=%d. %s", win, oldVisibility,
++                                viewVisibility, new RuntimeException().fillInStackTrace());
++                if (becameVisible) {
++                    onWindowVisible(win);
++                }
++
++                win.setDisplayLayoutNeeded();
++                win.mGivenInsetsPending = (flags & WindowManagerGlobal.RELAYOUT_INSETS_PENDING) != 0;
++
++                // We should only relayout if the view is visible, it is a starting window, or the
++                // associated appToken is not hidden.
++                final boolean shouldRelayout = viewVisibility == View.VISIBLE &&
++                        (win.mActivityRecord == null || win.mAttrs.type == TYPE_APPLICATION_STARTING
++                                || win.mActivityRecord.isClientVisible());
++
++                // If we are not currently running the exit animation, we need to see about starting
++                // one.
++                // This must be called before the call to performSurfacePlacement.
++                if (!shouldRelayout && winAnimator.hasSurface() && !win.mAnimatingExit) {
++                    if (DEBUG_VISIBILITY) {
++                        Slog.i(TAG_WM,
++                                "Relayout invis " + win + ": mAnimatingExit=" + win.mAnimatingExit);
++                    }
++                    result |= RELAYOUT_RES_SURFACE_CHANGED;
++                    // When FLAG_SHOW_WALLPAPER flag is removed from a window, we usually set a flag
++                    // in DC#pendingLayoutChanges and update the wallpaper target later.
++                    // However it's possible that FLAG_SHOW_WALLPAPER flag is removed from a window
++                    // when the window is about to exit, so we update the wallpaper target
++                    // immediately here. Otherwise this window will be stuck in exiting and its
++                    // surface remains on the screen.
++                    // TODO(b/189856716): Allow destroying surface even if it belongs to the
++                    //  keyguard target.
++                    if (wallpaperMayMove) {
++                        displayContent.mWallpaperController.adjustWallpaperWindows();
++                    }
++                    tryStartExitingAnimation(win, winAnimator);
+                 }
+-                if (win.mAttrs.type == TYPE_INPUT_METHOD
+-                        && displayContent.mInputMethodWindow == null) {
+-                    displayContent.setInputMethodWindowLocked(win);
+-                    imMayMove = true;
++
++                // Create surfaceControl before surface placement otherwise layout will be skipped
++                // (because WS.isGoneForLayout() is true when there is no surface.
++                if (shouldRelayout && outSurfaceControl != null) {
++                    try {
++                        result = createSurfaceControl(outSurfaceControl, result, win, winAnimator);
++                    } catch (Exception e) {
++                        displayContent.getInputMonitor().updateInputWindowsLw(true /*force*/);
++
++                        ProtoLog.w(WM_ERROR,
++                                "Exception thrown when creating surface for client %s (%s). %s",
++                                client, win.mAttrs.getTitle(), e);
++                        Binder.restoreCallingIdentity(origId);
++                        return 0;
++                    }
+                 }
+-                win.adjustStartingWindowFlags();
+-                Trace.traceEnd(TRACE_TAG_WINDOW_MANAGER);
+-            } else {
+-                Trace.traceBegin(TRACE_TAG_WINDOW_MANAGER, "relayoutWindow: viewVisibility_2");
+-
+-                winAnimator.mEnterAnimationPending = false;
+-                winAnimator.mEnteringAnimation = false;
+-
+-                if (outSurfaceControl != null) {
+-                    if (viewVisibility == View.VISIBLE && winAnimator.hasSurface()) {
+-                        // We already told the client to go invisible, but the message may not be
+-                        // handled yet, or it might want to draw a last frame. If we already have a
+-                        // surface, let the client use that, but don't create new surface at this
+-                        // point.
+-                        Trace.traceBegin(TRACE_TAG_WINDOW_MANAGER, "relayoutWindow: getSurface");
+-                        winAnimator.getSurfaceControl(outSurfaceControl);
+-                        Trace.traceEnd(TRACE_TAG_WINDOW_MANAGER);
+-                    } else {
+-                        if (DEBUG_VISIBILITY) Slog.i(TAG_WM, "Releasing surface in: " + win);
+ 
+-                        try {
+-                            Trace.traceBegin(TRACE_TAG_WINDOW_MANAGER, "wmReleaseOutSurface_"
+-                                    + win.mAttrs.getTitle());
+-                            outSurfaceControl.release();
+-                        } finally {
++                // We may be deferring layout passes at the moment, but since the client is interested
++                // in the new out values right now we need to force a layout.
++                mWindowPlacerLocked.performSurfacePlacement(true /* force */);
++
++                if (shouldRelayout) {
++                    Trace.traceBegin(TRACE_TAG_WINDOW_MANAGER, "relayoutWindow: viewVisibility_1");
++
++                    result = win.relayoutVisibleWindow(result);
++
++                    if ((result & WindowManagerGlobal.RELAYOUT_RES_FIRST_TIME) != 0) {
++                        focusMayChange = true;
++                    }
++                    if (win.mAttrs.type == TYPE_INPUT_METHOD
++                            && displayContent.mInputMethodWindow == null) {
++                        displayContent.setInputMethodWindowLocked(win);
++                        imMayMove = true;
++                    }
++                    win.adjustStartingWindowFlags();
++                    Trace.traceEnd(TRACE_TAG_WINDOW_MANAGER);
++                } else {
++                    Trace.traceBegin(TRACE_TAG_WINDOW_MANAGER, "relayoutWindow: viewVisibility_2");
++
++                    winAnimator.mEnterAnimationPending = false;
++                    winAnimator.mEnteringAnimation = false;
++
++                    if (outSurfaceControl != null) {
++                        if (viewVisibility == View.VISIBLE && winAnimator.hasSurface()) {
++                            // We already told the client to go invisible, but the message may not be
++                            // handled yet, or it might want to draw a last frame. If we already have a
++                            // surface, let the client use that, but don't create new surface at this
++                            // point.
++                            Trace.traceBegin(TRACE_TAG_WINDOW_MANAGER, "relayoutWindow: getSurface");
++                            winAnimator.getSurfaceControl(outSurfaceControl);
+                             Trace.traceEnd(TRACE_TAG_WINDOW_MANAGER);
++                        } else {
++                            if (DEBUG_VISIBILITY) Slog.i(TAG_WM, "Releasing surface in: " + win);
++
++                            try {
++                                Trace.traceBegin(TRACE_TAG_WINDOW_MANAGER, "wmReleaseOutSurface_"
++                                        + win.mAttrs.getTitle());
++                                outSurfaceControl.release();
++                            } finally {
++                                Trace.traceEnd(TRACE_TAG_WINDOW_MANAGER);
++                            }
+                         }
+                     }
++
++                    Trace.traceEnd(TRACE_TAG_WINDOW_MANAGER);
+                 }
+ 
+-                Trace.traceEnd(TRACE_TAG_WINDOW_MANAGER);
+-            }
++                if (focusMayChange) {
++                    if (updateFocusedWindowLocked(UPDATE_FOCUS_NORMAL, true /*updateInputWindows*/)) {
++                        imMayMove = false;
++                    }
++                }
+ 
+-            if (focusMayChange) {
+-                if (updateFocusedWindowLocked(UPDATE_FOCUS_NORMAL, true /*updateInputWindows*/)) {
+-                    imMayMove = false;
++                // updateFocusedWindowLocked() already assigned layers so we only need to
++                // reassign them at this point if the IM window state gets shuffled
++                boolean toBeDisplayed = (result & WindowManagerGlobal.RELAYOUT_RES_FIRST_TIME) != 0;
++                if (imMayMove) {
++                    displayContent.computeImeTarget(true /* updateImeTarget */);
++                    if (toBeDisplayed) {
++                        // Little hack here -- we -should- be able to rely on the function to return
++                        // true if the IME has moved and needs its layer recomputed. However, if the IME
++                        // was hidden and isn't actually moved in the list, its layer may be out of data
++                        // so we make sure to recompute it.
++                        displayContent.assignWindowLayers(false /* setLayoutNeeded */);
++                    }
+                 }
+-            }
+ 
+-            // updateFocusedWindowLocked() already assigned layers so we only need to
+-            // reassign them at this point if the IM window state gets shuffled
+-            boolean toBeDisplayed = (result & WindowManagerGlobal.RELAYOUT_RES_FIRST_TIME) != 0;
+-            if (imMayMove) {
+-                displayContent.computeImeTarget(true /* updateImeTarget */);
+-                if (toBeDisplayed) {
+-                    // Little hack here -- we -should- be able to rely on the function to return
+-                    // true if the IME has moved and needs its layer recomputed. However, if the IME
+-                    // was hidden and isn't actually moved in the list, its layer may be out of data
+-                    // so we make sure to recompute it.
+-                    displayContent.assignWindowLayers(false /* setLayoutNeeded */);
++                if (wallpaperMayMove) {
++                    displayContent.pendingLayoutChanges |=
++                            WindowManagerPolicy.FINISH_LAYOUT_REDO_WALLPAPER;
+                 }
+-            }
+ 
+-            if (wallpaperMayMove) {
+-                displayContent.pendingLayoutChanges |=
+-                        WindowManagerPolicy.FINISH_LAYOUT_REDO_WALLPAPER;
+-            }
++                if (win.mActivityRecord != null) {
++                    displayContent.mUnknownAppVisibilityController.notifyRelayouted(win.mActivityRecord);
++                }
+ 
+-            if (win.mActivityRecord != null) {
+-                displayContent.mUnknownAppVisibilityController.notifyRelayouted(win.mActivityRecord);
+-            }
++                Trace.traceBegin(TRACE_TAG_WINDOW_MANAGER, "relayoutWindow: updateOrientation");
++                configChanged |= displayContent.updateOrientation();
++                Trace.traceEnd(TRACE_TAG_WINDOW_MANAGER);
+ 
+-            Trace.traceBegin(TRACE_TAG_WINDOW_MANAGER, "relayoutWindow: updateOrientation");
+-            configChanged |= displayContent.updateOrientation();
+-            Trace.traceEnd(TRACE_TAG_WINDOW_MANAGER);
++                if (toBeDisplayed && win.mIsWallpaper) {
++                    displayContent.mWallpaperController.updateWallpaperOffset(win, false /* sync */);
++                }
++                if (win.mActivityRecord != null) {
++                    win.mActivityRecord.updateReportedVisibilityLocked();
++                }
++                if (displayPolicy.areSystemBarsForcedConsumedLw()) {
++                    result |= WindowManagerGlobal.RELAYOUT_RES_CONSUME_ALWAYS_SYSTEM_BARS;
++                }
+ 
+-            if (toBeDisplayed && win.mIsWallpaper) {
+-                displayContent.mWallpaperController.updateWallpaperOffset(win, false /* sync */);
+-            }
+-            if (win.mActivityRecord != null) {
+-                win.mActivityRecord.updateReportedVisibilityLocked();
+-            }
+-            if (displayPolicy.areSystemBarsForcedConsumedLw()) {
+-                result |= WindowManagerGlobal.RELAYOUT_RES_CONSUME_ALWAYS_SYSTEM_BARS;
+-            }
++                if (outFrames != null && outMergedConfiguration != null) {
++                    final boolean shouldReportActivityWindowInfo = outRelayoutResult != null
++                                && win.mLastReportedActivityWindowInfo != null;
++                    final ActivityWindowInfo outActivityWindowInfo = shouldReportActivityWindowInfo
++                            ? new ActivityWindowInfo()
++                            : null;
+ 
+-            if (outFrames != null && outMergedConfiguration != null) {
+-                final boolean shouldReportActivityWindowInfo = outRelayoutResult != null
+-                            && win.mLastReportedActivityWindowInfo != null;
+-                final ActivityWindowInfo outActivityWindowInfo = shouldReportActivityWindowInfo
+-                        ? new ActivityWindowInfo()
+-                        : null;
++                    win.fillClientWindowFramesAndConfiguration(outFrames, outMergedConfiguration,
++                            outActivityWindowInfo, false /* useLatestConfig */, shouldRelayout);
+ 
+-                win.fillClientWindowFramesAndConfiguration(outFrames, outMergedConfiguration,
+-                        outActivityWindowInfo, false /* useLatestConfig */, shouldRelayout);
++                    if (shouldReportActivityWindowInfo) {
++                        outRelayoutResult.activityWindowInfo = outActivityWindowInfo;
++                    }
+ 
+-                if (shouldReportActivityWindowInfo) {
+-                    outRelayoutResult.activityWindowInfo = outActivityWindowInfo;
++                    // Set resize-handled here because the values are sent back to the client.
++                    win.onResizeHandled();
+                 }
+ 
+-                // Set resize-handled here because the values are sent back to the client.
+-                win.onResizeHandled();
+-            }
+-
+-            if (outInsetsState != null) {
+-                win.fillInsetsState(outInsetsState, true /* copySources */);
+-            }
++                if (outInsetsState != null) {
++                    win.fillInsetsState(outInsetsState, true /* copySources */);
++                }
+ 
+-            ProtoLog.v(WM_DEBUG_FOCUS, "Relayout of %s: focusMayChange=%b",
+-                    win, focusMayChange);
++                ProtoLog.v(WM_DEBUG_FOCUS, "Relayout of %s: focusMayChange=%b",
++                        win, focusMayChange);
+ 
+-            if (DEBUG_LAYOUT) {
+-                Slog.v(TAG_WM, "Relayout complete " + win + ": outFrames=" + outFrames);
+-            }
+-            win.mInRelayout = false;
++                if (DEBUG_LAYOUT) {
++                    Slog.v(TAG_WM, "Relayout complete " + win + ": outFrames=" + outFrames);
++                }
++                win.mInRelayout = false;
+ 
+-            final boolean winVisibleChanged = win.isVisible() != wasVisible;
+-            if (win.isImeOverlayLayeringTarget() && winVisibleChanged) {
+-                dispatchImeTargetOverlayVisibilityChanged(client.asBinder(), win.mAttrs.type,
+-                        win.isVisible(), false /* removed */, win.getDisplayId());
+-            }
+-            // Notify listeners about IME input target window visibility change.
+-            final boolean isImeInputTarget = win.getDisplayContent().getImeInputTarget() == win;
+-            if (isImeInputTarget && winVisibleChanged) {
+-                dispatchImeInputTargetVisibilityChanged(win.mClient.asBinder(),
+-                        win.isVisible() /* visible */, false /* removed */, win.getDisplayId());
+-            }
++                final boolean winVisibleChanged = win.isVisible() != wasVisible;
++                if (win.isImeOverlayLayeringTarget() && winVisibleChanged) {
++                    dispatchImeTargetOverlayVisibilityChanged(client.asBinder(), win.mAttrs.type,
++                            win.isVisible(), false /* removed */, win.getDisplayId());
++                }
++                // Notify listeners about IME input target window visibility change.
++                final boolean isImeInputTarget = win.getDisplayContent().getImeInputTarget() == win;
++                if (isImeInputTarget && winVisibleChanged) {
++                    dispatchImeInputTargetVisibilityChanged(win.mClient.asBinder(),
++                            win.isVisible() /* visible */, false /* removed */, win.getDisplayId());
++                }
++
++                if (outRelayoutResult != null) {
++                    if (win.syncNextBuffer() && viewVisibility == View.VISIBLE
++                            && win.mSyncSeqId > lastSyncSeqId) {
++                        outRelayoutResult.syncSeqId = win.shouldSyncWithBuffers()
++                                ? win.mSyncSeqId
++                                : -1;
++                        win.markRedrawForSyncReported();
++                    } else {
++                        outRelayoutResult.syncSeqId = -1;
++                    }
++                }
+ 
+-            if (outRelayoutResult != null) {
+-                if (win.syncNextBuffer() && viewVisibility == View.VISIBLE
+-                        && win.mSyncSeqId > lastSyncSeqId) {
+-                    outRelayoutResult.syncSeqId = win.shouldSyncWithBuffers()
+-                            ? win.mSyncSeqId
+-                            : -1;
+-                    win.markRedrawForSyncReported();
+-                } else {
+-                    outRelayoutResult.syncSeqId = -1;
++                if (configChanged) {
++                    Trace.traceBegin(TRACE_TAG_WINDOW_MANAGER,
++                            "relayoutWindow: postNewConfigurationToHandler");
++                    displayContent.sendNewConfiguration();
++                    Trace.traceEnd(TRACE_TAG_WINDOW_MANAGER);
++                }
++                if (outActiveControls != null) {
++                    getInsetsSourceControls(win, outActiveControls);
+                 }
+             }
+ 
+-            if (configChanged) {
+-                Trace.traceBegin(TRACE_TAG_WINDOW_MANAGER,
+-                        "relayoutWindow: postNewConfigurationToHandler");
+-                displayContent.sendNewConfiguration();
+-                Trace.traceEnd(TRACE_TAG_WINDOW_MANAGER);
+-            }
+-            if (outActiveControls != null) {
+-                getInsetsSourceControls(win, outActiveControls);
++            Binder.restoreCallingIdentity(origId);
++            return cgTrace.result(result);
+             }
+-        }
+-
+-        Binder.restoreCallingIdentity(origId);
+-        return result;
+     }
+ 
+     private void getInsetsSourceControls(WindowState win, InsetsSourceControl.Array outArray) {
+diff --git a/core/java/android/util/CausalityGuiTrace.java b/core/java/android/util/CausalityGuiTrace.java
+new file mode 100644
+--- /dev/null
++++ b/core/java/android/util/CausalityGuiTrace.java
+@@ -0,0 +1,71 @@
++/* Copyright 2026. Licensed under the Apache License, Version 2.0. */
++package android.util;
++
++/**
++ * Structured, opt-in GUI boundary logging.
++ * @hide
++ */
++public final class CausalityGuiTrace {
++    private static final String TAG = "CausalityGUI";
++    private static final Scope NOOP = new Scope();
++
++    private CausalityGuiTrace() {}
++
++    public static Scope begin(String layer, String op, String kind, long id, long aux) {
++        return Log.isLoggable(TAG, Log.DEBUG) ? new Scope(layer, op, kind, id, aux) : NOOP;
++    }
++
++    /** @hide */
++    public static final class Scope implements AutoCloseable {
++        private final boolean mEnabled;
++        private String mLayer;
++        private String mOp;
++        private String mKind;
++        private long mId;
++        private long mAux;
++        private long mStart;
++        private boolean mResultKnown;
++        private boolean mOutKnown;
++        private long mResult;
++        private long mOutId;
++
++        private Scope() { mEnabled = false; }
++
++        private Scope(String layer, String op, String kind, long id, long aux) {
++            mEnabled = true;
++            mLayer = layer;
++            mOp = op;
++            mKind = kind;
++            mId = id;
++            mAux = aux;
++            mStart = System.nanoTime();
++            emit("IN", "");
++        }
++
++        public boolean enabled() { return mEnabled; }
++        public int result(int value) {
++            if (mEnabled) { mResult = value; mResultKnown = true; }
++            return value;
++        }
++        public boolean result(boolean value) {
++            if (mEnabled) { mResult = value ? 1 : 0; mResultKnown = true; }
++            return value;
++        }
++        public void output(long value) {
++            if (mEnabled) { mOutId = value; mOutKnown = true; }
++        }
++        public void note(String fields) { if (mEnabled) emit("DATA", fields); }
++        @Override public void close() { if (mEnabled) emit("OUT", ""); }
++
++        private void emit(String phase, String fields) {
++            final long now = System.nanoTime();
++            Log.i(TAG, "schema=1 layer=" + mLayer + " op=" + mOp + " phase=" + phase
++                    + " span=" + mStart + " mono_ns=" + now
++                    + " pid=" + android.os.Process.myPid() + " tid=" + android.os.Process.myTid()
++                    + " id_kind=" + mKind + " id=" + mId + " aux=" + mAux
++                    + " out_known=" + (mOutKnown ? 1 : 0) + " out_id=" + mOutId
++                    + " result_known=" + (mResultKnown ? 1 : 0) + " result=" + mResult
++                    + " duration_ns=" + (now - mStart) + (fields.isEmpty() ? "" : " " + fields));
++        }
++    }
++}

@@ -1,0 +1,51 @@
+{
+  "instances": [
+    {
+      "id": 0,
+      "container": "causality-androidworld",
+      "avd_home": "/data1/users/minjaekim/CausalityFlinger/benchmarks/runtime/avd",
+      "android_user_home": "/data1/users/minjaekim/CausalityFlinger/benchmarks/runtime/android-user",
+      "tmp": "/data1/users/minjaekim/CausalityFlinger/benchmarks/runtime/tmp",
+      "console_port": 5554,
+      "grpc_port": 8554
+    },
+    {
+      "id": 1,
+      "container": "causality-androidworld-1",
+      "avd_home": "/var/tmp/causalityflinger-benchmarks-1024/androidworld-instances/slot-1/avd",
+      "android_user_home": "/var/tmp/causalityflinger-benchmarks-1024/androidworld-instances/slot-1/android-user",
+      "tmp": "/var/tmp/causalityflinger-benchmarks-1024/androidworld-instances/slot-1/tmp",
+      "console_port": 5554,
+      "grpc_port": 8554
+    },
+    {
+      "id": 2,
+      "container": "causality-androidworld-2",
+      "avd_home": "/var/tmp/causalityflinger-benchmarks-1024/androidworld-instances/slot-2/avd",
+      "android_user_home": "/var/tmp/causalityflinger-benchmarks-1024/androidworld-instances/slot-2/android-user",
+      "tmp": "/var/tmp/causalityflinger-benchmarks-1024/androidworld-instances/slot-2/tmp",
+      "console_port": 5554,
+      "grpc_port": 8554
+    },
+    {
+      "id": 3,
+      "container": "causality-androidworld-3",
+      "avd_home": "/var/tmp/causalityflinger-benchmarks-1024/androidworld-instances/slot-3/avd",
+      "android_user_home": "/var/tmp/causalityflinger-benchmarks-1024/androidworld-instances/slot-3/android-user",
+      "tmp": "/var/tmp/causalityflinger-benchmarks-1024/androidworld-instances/slot-3/tmp",
+      "console_port": 5554,
+      "grpc_port": 8554
+    }
+  ],
+  "assignment": {
+    "llama-cpp-cuda": [
+      0,
+      1,
+      2
+    ],
+    "litert-vulkan": [
+      3
+    ]
+  },
+  "isolation": "Separate Docker namespaces, AVD userdata, ADB servers and temporary directories. Emulator uses CPU software rendering; no NVIDIA devices exposed."
+}

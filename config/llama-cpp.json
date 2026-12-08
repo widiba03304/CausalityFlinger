@@ -1,0 +1,20 @@
+{
+  "repository": "https://github.com/ggml-org/llama.cpp.git",
+  "revision": "15fcfc7357f8de73671d39e7d8c594e1beb3052d",
+  "abi": "arm64-v8a",
+  "ndk": "27.0.12077973",
+  "model_repository": "Qwen/Qwen3-1.7B-GGUF",
+  "model_revision": "90862c4b9d2787eaed51d12237eafdfe7c5f6077",
+  "model_filename": "Qwen3-1.7B-Q8_0.gguf",
+  "model_sha256": "061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a",
+  "model_bytes": 1834426016,
+  "runtime_license": "MIT",
+  "model_license": "Apache-2.0",
+  "compute_backend": "OpenCL",
+  "opencl_headers_repository": "https://github.com/KhronosGroup/OpenCL-Headers.git",
+  "opencl_headers_revision": "82f60316cc142e7b21dc1d8983b26de18858fbd9",
+  "opencl_headers_license": "Apache-2.0",
+  "opencl_implementation": "CausalityMaliOpenCL ggml accelerator",
+  "opencl_required": true,
+  "cpu_auxiliary_ops": true
+}

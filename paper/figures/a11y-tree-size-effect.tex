@@ -1,0 +1,66 @@
+% Paired step records from artifacts/gemma-e4b-reference-20261206.
+% The CSV contains point estimates and 95% episode-bootstrap percentiles
+% (10,000 draws, NumPy default_rng seed 462), all in percentage points.
+\definecolor{TreeGain}{HTML}{007D76}
+\definecolor{TreeLoss}{HTML}{A04329}
+\definecolor{PlotGrid}{HTML}{E0E7EB}
+\definecolor{PlotZero}{HTML}{617583}
+\pgfplotstableread[col sep=comma]{figures/a11y-tree-size-effect.csv}\treedeltas
+
+\begin{tikzpicture}
+  \begin{groupplot}[
+      group style={group size=2 by 1, horizontal sep=6mm,
+                   y descriptions at=edge left},
+      scale only axis,
+      width=0.405\textwidth,
+      height=39mm,
+      xmin=-37, xmax=44,
+      ymin=-0.56, ymax=2.56,
+      xtick={-30,-20,-10,0,10,20,30,40},
+      ytick={0,1,2},
+      yticklabels={Low clicks,Low overall,High overall},
+      tick label style={font=\small},
+      tick style={draw=none},
+      axis line style={draw=PlotGrid},
+      xmajorgrids,
+      major grid style={draw=PlotGrid},
+      title style={align=center,font=\small},
+      clip=false,
+    ]
+    \nextgroupplot[title={\textbf{1--15 nodes}\\779 steps, 431 clicks}]
+    \addplot[PlotZero, densely dashed, forget plot]
+      coordinates {(0,-0.56) (0,2.56)};
+    \addplot+[only marks, mark=*, mark size=2.3pt,
+              TreeGain, mark options={fill=TreeGain,draw=TreeGain}, line width=0.8pt,
+              error bars/.cd, x dir=both, x explicit]
+      table[x=small_delta,y=position,
+            x error minus expr=\thisrow{small_delta}-\thisrow{small_lo},
+            x error plus expr=\thisrow{small_hi}-\thisrow{small_delta}]
+      {\treedeltas};
+    \addplot[draw=none, mark=none, point meta=explicit,
+             nodes near coords={\pgfmathprintnumber[fixed,fixed zerofill,precision=1,showpos]{\pgfplotspointmeta}},
+             every node near coord/.append style={anchor=west, inner sep=0pt,
+                                                 font=\small\bfseries,text=TreeGain}]
+      table[x expr=\thisrow{small_hi}+1,y=position,meta=small_delta]
+      {\treedeltas};
+
+    \nextgroupplot[title={\textbf{16 or more nodes}\\7,650 steps, 4,640 clicks}]
+    \addplot[PlotZero, densely dashed, forget plot]
+      coordinates {(0,-0.56) (0,2.56)};
+    \addplot+[only marks, mark=*, mark size=2.3pt,
+              TreeLoss, mark options={fill=TreeLoss,draw=TreeLoss}, line width=0.8pt,
+              error bars/.cd, x dir=both, x explicit]
+      table[x=large_delta,y=position,
+            x error minus expr=\thisrow{large_delta}-\thisrow{large_lo},
+            x error plus expr=\thisrow{large_hi}-\thisrow{large_delta}]
+      {\treedeltas};
+    \addplot[draw=none, mark=none, point meta=explicit,
+             nodes near coords={\pgfmathprintnumber[fixed,fixed zerofill,precision=1]{\pgfplotspointmeta}},
+             every node near coord/.append style={anchor=east, inner sep=0pt,
+                                                 font=\small\bfseries,text=TreeLoss}]
+      table[x expr=\thisrow{large_lo}-1,y=position,meta=large_delta]
+      {\treedeltas};
+  \end{groupplot}
+  \path (group c1r1.south west) -- (group c2r1.south east)
+    node[midway, below=15pt, font=\small] {Change in step success (percentage points)};
+\end{tikzpicture}

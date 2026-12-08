@@ -1,0 +1,39 @@
+{
+  "request_id": "request-session-001",
+  "operation_id": "operation-session-001",
+  "context": {
+    "task_id": "task-001",
+    "session_id": "session-001",
+    "user_id": 0,
+    "display_id": 0,
+    "boot_id": "boot-001"
+  },
+  "state": "OPEN",
+  "policy_hash": "804ed8ca9d997f24e6b4b613ad65fac25c3ce3996765a9517ba7d4c096576104",
+  "effective_allowed_packages": [
+    "com.example.guitraceprobe"
+  ],
+  "effective_action_types": [
+    "BACK",
+    "CLICK_ELEMENT"
+  ],
+  "bridge_capabilities": {
+    "supported_action_types": [
+      "CLICK_ELEMENT",
+      "BACK"
+    ],
+    "supported_capture_parts": [
+      "SCREENSHOT",
+      "UI_TREE",
+      "WINDOW_STATE"
+    ],
+    "supported_display_ids": [
+      0
+    ],
+    "accessibility_ready": true,
+    "max_ui_nodes": 2048,
+    "max_image_width": 4096,
+    "max_image_height": 4096,
+    "display_present_supported": false
+  }
+}

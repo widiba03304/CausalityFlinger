@@ -1,0 +1,10 @@
+{
+  "code": "STALE_OBSERVATION",
+  "message": "Target window changed",
+  "retryable": false,
+  "request_id": "request-action-002",
+  "operation_id": null,
+  "details": {
+    "expected_window_id": "window-001"
+  }
+}

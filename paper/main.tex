@@ -1,0 +1,127 @@
+% Build from paper/ with latexmk -pdf main.tex or tectonic main.tex.
+% ACL style files are pinned to acl-org/acl-style-files revision
+% d5adc823ff0f80f98c80405ca0ab66c68e684409.
+\documentclass[11pt]{article}
+\usepackage[review]{acl}
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T1]{fontenc}
+\usepackage{microtype}
+\usepackage{pgfplots}
+\usepackage{pgfplotstable}
+\usepgfplotslibrary{groupplots}
+\pgfplotsset{compat=1.18}
+
+\title{Accessibility Tree Size and Step Success in Mobile UI Automation}
+\author{Anonymous ACL submission}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Accessibility trees provide labels and bounds that are useful for mobile UI
+automation, but adding them to a visual model's input can reduce step success.
+We evaluate Gemma 4 E4B on the public InfiGUI-R1 AndroidControl test set by
+pairing screenshot-only predictions with predictions for the same steps that
+also include a serialized accessibility tree. Overall success drops by 9.1
+and 20.8 percentage points on High and Low instructions, respectively. On
+steps whose serialized trees contain 1--15 nodes, the corresponding changes
+are positive. The difference is pronounced on Low click steps, with a gain
+of 30.6 points for trees with 1--15 nodes and a loss of 13.7 points for
+larger trees. These are post hoc subgroup estimates for one model and
+serialization.
+\end{abstract}
+
+\section{Introduction}
+
+An Android interaction trace can record a screenshot and the structured UI
+state exposed by the accessibility API. The screenshot preserves visual
+layout, while a tree can expose widget roles, visible labels, and spatial
+bounds explicitly. For agents that use past traces to perform new tasks,
+these observations offer complementary ways to identify an action target.
+We ask how appending a serialized accessibility tree changes next-action
+prediction when the screenshot and instruction stay fixed.
+
+\section{Experimental Setup}
+
+\paragraph{Data and scoring.}
+AndroidControl provides human demonstrations with High task-level and Low
+step-level instructions \citep{li2024androidcontrol}. We use the processed
+test set and the action evaluator released with InfiGUI-R1
+\citep{liu2025infigui}. Each instruction level contains 8,444 steps from
+1,543 episodes. Both conditions provide the reference action history and
+current screenshot. The Low condition also provides the current step
+instruction. We report Full Step Success Rate (SR) as scored by the
+released evaluator. This protocol measures offline next-action prediction
+under the reference history.
+
+\paragraph{Model and inputs.}
+We use the instruction-tuned Gemma 4 E4B checkpoint released in mixed
+precision for LiteRT-LM \citep{gemma4e4b}. Both conditions use temperature
+zero, an 8,192-token context, a 256-token output limit, and JSON-constrained
+decoding with thinking disabled. In the augmented condition, we append
+rows representing the current screen's visible accessibility nodes.
+Each row contains a node identifier, parent identifier, widget class,
+pixel bounds, interaction flags, and labels. The tree has a budget of up
+to 1,800 input tokens within the prompt budget. We count the node rows
+actually sent to the model.
+
+\paragraph{Paired comparisons.}
+We match predictions by episode and step and check that paired inputs have
+identical image hashes. The effect is the difference in Full Step SR
+between the two conditions, expressed in percentage points. We inspect
+two post hoc groups with 1--15 and at least 16 serialized nodes.
+Fifteen steps have empty trees and enter only the aggregate result.
+For each plotted estimate, we compute the percentile interval from
+10,000 bootstrap samples of the 1,543 episodes. Resampling retains all
+matched steps from each sampled episode. The Low click subset is defined
+by the reference action.
+
+\begin{figure*}[t]
+  \centering
+  \input{figures/a11y-tree-size-effect}
+  \caption{Change in Full Step SR after adding the accessibility tree to the
+  same screenshot and instruction. Points denote paired changes in
+  percentage points, and intervals show 95\% episode-bootstrap confidence
+  intervals. The panels use the same horizontal scale. Step counts apply
+  to each instruction level. Click counts apply to the Low click subset.}
+  \label{fig:a11y-size}
+\end{figure*}
+
+\section{Results}
+
+\paragraph{Aggregate and subgroup effects.}
+Adding the tree reduces overall High SR from 20.68\% to 11.61\% and Low
+SR from 37.47\% to 16.66\%. Figure~\ref{fig:a11y-size} shows that the
+direction of the change varies across the two node-count groups.
+In the 779 steps with 1--15 nodes, adding the tree increases High and Low
+SR by 13.9 and 13.0 points, respectively. In the 7,650 steps with at
+least 16 nodes, High and Low SR fall by 11.4 and 24.3 points. Low click
+steps exhibit the same reversal, from a gain of 30.6 points for smaller
+trees to a loss of 13.7 points for larger trees.
+
+\paragraph{Output validation.}
+Of the 2,147 Low steps that change from correct to incorrect with the
+tree, 967 are flagged as output errors by the scoring pipeline. The
+coordinate field is declared as an array in the decoding schema, while
+the parser requires exactly two numeric entries. In one High click step,
+the accepted response \texttt{[181, 622]} changes to
+\texttt{[[1896, 5493]]} when the tree is included. The second output is
+valid JSON and fails action validation. These failures show that a change
+in input representation can affect both action choice and the ability to
+express a usable action.
+
+\section*{Limitations}
+
+This analysis covers one checkpoint, one tree serialization, and one
+offline test protocol. Node count varies with the screen, so the groups
+can differ in app, layout, and step difficulty. A controlled truncation
+experiment would be needed to estimate the effect of changing the tree
+size for the same screen. The episode-bootstrap intervals quantify
+sampling variation with the observed groups held fixed. Step SR measures
+grounded predictions under a recorded history. Closed-loop task success
+would also reflect recovery from prior actions and changes in screen state.
+
+\bibliography{references}
+
+\end{document}

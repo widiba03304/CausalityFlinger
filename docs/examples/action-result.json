@@ -1,0 +1,135 @@
+{
+  "protocol_version": "1.0",
+  "context": {
+    "task_id": "task-001",
+    "session_id": "session-001",
+    "user_id": 0,
+    "display_id": 0,
+    "boot_id": "boot-001"
+  },
+  "action_id": "action-001",
+  "operation_id": "operation-action-001",
+  "state": "COMPLETED",
+  "dispatch_state": "DISPATCHED",
+  "before_observation_id": "obs-001",
+  "after_observation_id": null,
+  "evidence": [
+    {
+      "kind": "INPUT_DELIVERED",
+      "state": "TRUE",
+      "source": "example.synthetic",
+      "correlation": "EXACT_ID_CHAIN",
+      "native_ids": {
+        "event_id": "924774647",
+        "vsync_id": "12929"
+      },
+      "observed_at": {
+        "clock_domain": "DEVICE_MONOTONIC",
+        "boot_id": "boot-001",
+        "ns": "2000000000"
+      },
+      "artifact_ref": null
+    },
+    {
+      "kind": "INPUT_ACK",
+      "state": "TRUE",
+      "source": "example.synthetic",
+      "correlation": "EXACT_ID_CHAIN",
+      "native_ids": {
+        "event_id": "924774647",
+        "vsync_id": "12929"
+      },
+      "observed_at": {
+        "clock_domain": "DEVICE_MONOTONIC",
+        "boot_id": "boot-001",
+        "ns": "2000000000"
+      },
+      "artifact_ref": null
+    },
+    {
+      "kind": "APP_HANDLED",
+      "state": "TRUE",
+      "source": "example.synthetic",
+      "correlation": "EXACT_ID_CHAIN",
+      "native_ids": {
+        "event_id": "924774647",
+        "vsync_id": "12929"
+      },
+      "observed_at": {
+        "clock_domain": "DEVICE_MONOTONIC",
+        "boot_id": "boot-001",
+        "ns": "2000000000"
+      },
+      "artifact_ref": null
+    },
+    {
+      "kind": "FRAME_SUBMITTED",
+      "state": "TRUE",
+      "source": "example.synthetic",
+      "correlation": "EXACT_ID_CHAIN",
+      "native_ids": {
+        "event_id": "924774647",
+        "vsync_id": "12929"
+      },
+      "observed_at": {
+        "clock_domain": "DEVICE_MONOTONIC",
+        "boot_id": "boot-001",
+        "ns": "2000000000"
+      },
+      "artifact_ref": null
+    },
+    {
+      "kind": "BUFFER_LATCHED",
+      "state": "TRUE",
+      "source": "example.synthetic",
+      "correlation": "EXACT_ID_CHAIN",
+      "native_ids": {
+        "event_id": "924774647",
+        "vsync_id": "12929"
+      },
+      "observed_at": {
+        "clock_domain": "DEVICE_MONOTONIC",
+        "boot_id": "boot-001",
+        "ns": "2000000000"
+      },
+      "artifact_ref": null
+    },
+    {
+      "kind": "GPU_COMPLETED",
+      "state": "TRUE",
+      "source": "example.synthetic",
+      "correlation": "EXACT_ID_CHAIN",
+      "native_ids": {
+        "event_id": "924774647",
+        "vsync_id": "12929"
+      },
+      "observed_at": {
+        "clock_domain": "DEVICE_MONOTONIC",
+        "boot_id": "boot-001",
+        "ns": "2000000000"
+      },
+      "artifact_ref": null
+    },
+    {
+      "kind": "DISPLAY_PRESENTED",
+      "state": "UNSUPPORTED",
+      "source": "example.capability.present-fence",
+      "correlation": "UNAVAILABLE",
+      "native_ids": {},
+      "observed_at": {
+        "clock_domain": "DEVICE_MONOTONIC",
+        "boot_id": "boot-001",
+        "ns": "2000000000"
+      },
+      "artifact_ref": null
+    }
+  ],
+  "effect_result": null,
+  "error": null,
+  "execution_route": "MOTION_EVENT",
+  "coverage": {
+    "scope_started_before_action": true,
+    "complete_for_supported_sources": true,
+    "gaps": []
+  }
+}

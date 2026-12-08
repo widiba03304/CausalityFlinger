@@ -1,0 +1,123 @@
+diff --git a/src/com/android/launcher3/dragndrop/DragLayer.java b/src/com/android/launcher3/dragndrop/DragLayer.java
+index db693f0..99b4b3d 100644
+--- a/src/com/android/launcher3/dragndrop/DragLayer.java
++++ b/src/com/android/launcher3/dragndrop/DragLayer.java
+@@ -222,11 +222,15 @@ public class DragLayer extends BaseDragLayer<Launcher> implements LauncherOverla
+ 
+     @Override
+     public boolean dispatchTouchEvent(MotionEvent ev) {
+-        ev.offsetLocation(getTranslationX(), 0);
+-        try {
+-            return super.dispatchTouchEvent(ev);
+-        } finally {
+-            ev.offsetLocation(-getTranslationX(), 0);
++        // CausalityGUI: opt-in boundary, including early returns/exceptions.
++        try (com.android.launcher3.util.CausalityGuiTrace.Scope cgTrace =
++                com.android.launcher3.util.CausalityGuiTrace.begin("Launcher", "dispatchTouch", "event_time_ms", ev.getEventTime(), ev.getActionMasked())) {
++            ev.offsetLocation(getTranslationX(), 0);
++            try {
++                return cgTrace.result(super.dispatchTouchEvent(ev));
++            } finally {
++                ev.offsetLocation(-getTranslationX(), 0);
++            }
+         }
+     }
+ 
+@@ -473,10 +477,15 @@ public class DragLayer extends BaseDragLayer<Launcher> implements LauncherOverla
+ 
+     @Override
+     protected void dispatchDraw(Canvas canvas) {
+-        // Draw the background below children.
+-        mWorkspaceDragScrim.draw(canvas);
+-        mFocusIndicatorHelper.draw(canvas);
+-        super.dispatchDraw(canvas);
++        // CausalityGUI: opt-in boundary, including early returns/exceptions.
++        try (com.android.launcher3.util.CausalityGuiTrace.Scope cgTrace =
++                com.android.launcher3.util.CausalityGuiTrace.begin("Launcher", "draw", "size", getWidth(), getHeight())) {
++            // Draw the background below children.
++            mWorkspaceDragScrim.draw(canvas);
++            mFocusIndicatorHelper.draw(canvas);
++            super.dispatchDraw(canvas);
++            cgTrace.result(0);
++        }
+     }
+ 
+     public Scrim getWorkspaceDragScrim() {
+diff --git a/src/com/android/launcher3/util/CausalityGuiTrace.java b/src/com/android/launcher3/util/CausalityGuiTrace.java
+new file mode 100644
+--- /dev/null
++++ b/src/com/android/launcher3/util/CausalityGuiTrace.java
+@@ -0,0 +1,73 @@
++/* Copyright 2026. Licensed under the Apache License, Version 2.0. */
++package com.android.launcher3.util;
++
++import android.util.Log;
++
++/**
++ * Structured, opt-in GUI boundary logging.
++ * @hide
++ */
++public final class CausalityGuiTrace {
++    private static final String TAG = "CausalityGUI";
++    private static final Scope NOOP = new Scope();
++
++    private CausalityGuiTrace() {}
++
++    public static Scope begin(String layer, String op, String kind, long id, long aux) {
++        return Log.isLoggable(TAG, Log.DEBUG) ? new Scope(layer, op, kind, id, aux) : NOOP;
++    }
++
++    /** @hide */
++    public static final class Scope implements AutoCloseable {
++        private final boolean mEnabled;
++        private String mLayer;
++        private String mOp;
++        private String mKind;
++        private long mId;
++        private long mAux;
++        private long mStart;
++        private boolean mResultKnown;
++        private boolean mOutKnown;
++        private long mResult;
++        private long mOutId;
++
++        private Scope() { mEnabled = false; }
++
++        private Scope(String layer, String op, String kind, long id, long aux) {
++            mEnabled = true;
++            mLayer = layer;
++            mOp = op;
++            mKind = kind;
++            mId = id;
++            mAux = aux;
++            mStart = System.nanoTime();
++            emit("IN", "");
++        }
++
++        public boolean enabled() { return mEnabled; }
++        public int result(int value) {
++            if (mEnabled) { mResult = value; mResultKnown = true; }
++            return value;
++        }
++        public boolean result(boolean value) {
++            if (mEnabled) { mResult = value ? 1 : 0; mResultKnown = true; }
++            return value;
++        }
++        public void output(long value) {
++            if (mEnabled) { mOutId = value; mOutKnown = true; }
++        }
++        public void note(String fields) { if (mEnabled) emit("DATA", fields); }
++        @Override public void close() { if (mEnabled) emit("OUT", ""); }
++
++        private void emit(String phase, String fields) {
++            final long now = System.nanoTime();
++            Log.i(TAG, "schema=1 layer=" + mLayer + " op=" + mOp + " phase=" + phase
++                    + " span=" + mStart + " mono_ns=" + now
++                    + " pid=" + android.os.Process.myPid() + " tid=" + android.os.Process.myTid()
++                    + " id_kind=" + mKind + " id=" + mId + " aux=" + mAux
++                    + " out_known=" + (mOutKnown ? 1 : 0) + " out_id=" + mOutId
++                    + " result_known=" + (mResultKnown ? 1 : 0) + " result=" + mResult
++                    + " duration_ns=" + (now - mStart) + (fields.isEmpty() ? "" : " " + fields));
++        }
++    }
++}

@@ -1,0 +1,7 @@
+{
+  "request_id": "request-task-001",
+  "operation_id": "operation-task-001",
+  "task_id": "task-001",
+  "session_id": "session-001",
+  "state": "QUEUED"
+}

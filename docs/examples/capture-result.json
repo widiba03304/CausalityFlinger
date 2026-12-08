@@ -1,0 +1,136 @@
+{
+  "protocol_version": "1.0",
+  "operation_id": "operation-capture-001",
+  "context": {
+    "task_id": "task-001",
+    "session_id": "session-001",
+    "user_id": 0,
+    "display_id": 0,
+    "boot_id": "boot-001"
+  },
+  "observation_id": "obs-001",
+  "parts": [
+    {
+      "kind": "SCREENSHOT",
+      "state": "AVAILABLE",
+      "capture_start": {
+        "clock_domain": "DEVICE_MONOTONIC",
+        "boot_id": "boot-001",
+        "ns": "1000000000"
+      },
+      "capture_end": {
+        "clock_domain": "DEVICE_MONOTONIC",
+        "boot_id": "boot-001",
+        "ns": "1200000000"
+      },
+      "artifact_ref": {
+        "location": "DEVICE",
+        "artifact_id": "image-001",
+        "mime_type": "image/png",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "byte_length": "80000",
+        "store_id": "bridge-user-0"
+      },
+      "display": {
+        "display_id": 0,
+        "logical_width_px": 1344,
+        "logical_height_px": 2992,
+        "rotation_degrees": 0,
+        "screenshot_to_display": [
+          1,
+          0,
+          0,
+          0,
+          1,
+          0
+        ]
+      },
+      "window": {
+        "window_id": "window-001",
+        "package": "com.example.guitraceprobe",
+        "focus_state": "TRUE",
+        "structural_version": "7"
+      },
+      "error": null
+    },
+    {
+      "kind": "WINDOW_STATE",
+      "state": "AVAILABLE",
+      "capture_start": {
+        "clock_domain": "DEVICE_MONOTONIC",
+        "boot_id": "boot-001",
+        "ns": "1000000000"
+      },
+      "capture_end": {
+        "clock_domain": "DEVICE_MONOTONIC",
+        "boot_id": "boot-001",
+        "ns": "1200000000"
+      },
+      "artifact_ref": null,
+      "display": {
+        "display_id": 0,
+        "logical_width_px": 1344,
+        "logical_height_px": 2992,
+        "rotation_degrees": 0,
+        "screenshot_to_display": [
+          1,
+          0,
+          0,
+          0,
+          1,
+          0
+        ]
+      },
+      "window": {
+        "window_id": "window-001",
+        "package": "com.example.guitraceprobe",
+        "focus_state": "TRUE",
+        "structural_version": "7"
+      },
+      "error": null
+    },
+    {
+      "kind": "UI_TREE",
+      "state": "AVAILABLE",
+      "capture_start": {
+        "clock_domain": "DEVICE_MONOTONIC",
+        "boot_id": "boot-001",
+        "ns": "1000000000"
+      },
+      "capture_end": {
+        "clock_domain": "DEVICE_MONOTONIC",
+        "boot_id": "boot-001",
+        "ns": "1200000000"
+      },
+      "artifact_ref": {
+        "location": "DEVICE",
+        "store_id": "bridge-user-0",
+        "artifact_id": "tree-001",
+        "mime_type": "application/xml",
+        "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "byte_length": "1800"
+      },
+      "display": {
+        "display_id": 0,
+        "logical_width_px": 1344,
+        "logical_height_px": 2992,
+        "rotation_degrees": 0,
+        "screenshot_to_display": [
+          1,
+          0,
+          0,
+          0,
+          1,
+          0
+        ]
+      },
+      "window": {
+        "window_id": "window-001",
+        "package": "com.example.guitraceprobe",
+        "focus_state": "TRUE",
+        "structural_version": "7"
+      },
+      "error": null
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:orientation="vertical" android:focusableInTouchMode="true">
+    <Toolbar android:id="@+id/toolbar" android:layout_width="match_parent" android:layout_height="?android:attr/actionBarSize" android:title="@string/choose_model"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="20dp" android:paddingEnd="20dp" android:orientation="vertical">
+        <EditText android:id="@+id/search" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp"
+            android:hint="@string/catalog_search" android:inputType="text" android:singleLine="true" android:imeOptions="actionDone"/>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+            <CheckBox android:id="@+id/vision_only" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:minHeight="48dp" android:text="@string/vision_only" android:checked="true"/>
+            <Button android:id="@+id/refresh" style="?android:attr/borderlessButtonStyle" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:minHeight="48dp" android:layout_marginStart="8dp" android:text="@string/refresh" android:textAllCaps="false"/>
+        </LinearLayout>
+        <TextView android:id="@+id/catalog_status" style="@style/Body" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="4dp" android:layout_marginBottom="8dp" android:text="@string/catalog_loading" android:accessibilityLiveRegion="polite"/>
+    </LinearLayout>
+    <ListView android:id="@+id/model_list" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:clipToPadding="false" android:paddingStart="8dp" android:paddingEnd="8dp"/>
+    <ScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:fillViewport="true">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="20dp" android:paddingEnd="20dp"
+            android:paddingTop="8dp" android:paddingBottom="12dp" android:orientation="vertical" android:background="@color/surface">
+            <TextView style="@style/SectionLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/manual_model"
+                android:labelFor="@id/model_id" android:accessibilityHeading="true"/>
+            <EditText android:id="@+id/model_id" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp"
+                android:hint="@string/model_id_hint" android:inputType="textUri" android:singleLine="true" android:maxLength="256" android:imeOptions="actionDone"/>
+            <Button android:id="@+id/use_model" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
+                android:text="@string/use_model" android:textAllCaps="false"/>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

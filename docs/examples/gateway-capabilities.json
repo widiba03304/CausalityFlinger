@@ -1,0 +1,28 @@
+{
+  "protocol_version": "1.0",
+  "models": [
+    {
+      "model_alias": "gui-cloud-default",
+      "capabilities": {
+        "protocol_version": "1.0",
+        "backend_id": "cloud-main",
+        "kind": "CLOUD",
+        "supported_action_types": [
+          "CLICK_ELEMENT",
+          "TAP",
+          "SWIPE",
+          "LONG_PRESS",
+          "TYPE_TEXT",
+          "KEY",
+          "BACK"
+        ],
+        "supports_images": true,
+        "max_context_tokens": 16384,
+        "max_input_bytes": 1048576,
+        "max_image_count": 1,
+        "max_image_width": 2048,
+        "max_image_height": 3072
+      }
+    }
+  ]
+}

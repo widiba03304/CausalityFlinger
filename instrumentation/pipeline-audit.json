@@ -1,0 +1,1612 @@
+{
+  "schema": 1,
+  "audit_kind": "source_review_only",
+  "source_tag": "android-15.0.0_r1",
+  "created_utc": "2026-11-23T05:30:37.927901+00:00",
+  "source_root": "/data1/users/minjaekim/CausalityFlinger/aosp/android-15.0.0_r1",
+  "validation_scope": "이 파일은 소스 경로와 실제 계측 필드에 대한 감사다. 새로운 빌드/실행의 통과 여부는 부모가 생성하는 runtime report에 별도로 기록한다.",
+  "common_log_contract": {
+    "tag": "CausalityGUI",
+    "phases": [
+      "IN",
+      "DATA",
+      "OUT"
+    ],
+    "scope_key": [
+      "pid",
+      "tid",
+      "layer",
+      "op",
+      "span"
+    ],
+    "correlation_keys": [
+      "event ID normalized to uint32",
+      "dispatch sequence plus target PID/window",
+      "View instance within PID",
+      "vsync",
+      "surface/frame",
+      "queue/frame",
+      "transaction/merged IDs",
+      "buffer ID"
+    ],
+    "unknown_rules": [
+      "result_known=0/out_known=0은 미기록이다.",
+      "CPU 함수 반환·입력 handled·새 프레임·화면 변화·업무 성공은 서로 다른 관측이다.",
+      "로그 off 구간·capture edge·코드 경로 우회·조건부 미실행을 실제 실패로 단정하지 않는다.",
+      "source_review_only 또는 runtime 미관측 단계를 실행 통과로 계산하지 않는다."
+    ]
+  },
+  "baseline_evidence": {
+    "report": "artifacts/gui-trace-v1/report.json",
+    "metadata": "artifacts/gui-trace-v1/metadata.json",
+    "present_fences_supported": false,
+    "note": "이전 38개 경계 버전의 보존된 실제 실행 기록. 새 55개 경계 결과는 artifacts/gui-trace/report.json 참조."
+  },
+  "step_count": 30,
+  "steps": [
+    {
+      "step": 1,
+      "title": "에이전트 명령과 관찰 구간",
+      "applicable_paths": [
+        "agent_action"
+      ],
+      "source_anchors": [
+        {
+          "path": "scripts/gui-agent-feedback.py",
+          "anchor": "def run_action(",
+          "line": 244,
+          "source_kind": "host",
+          "state": "source_verified"
+        },
+        {
+          "path": "scripts/gui-agent-feedback.py",
+          "anchor": "def analyze_action(",
+          "line": 52,
+          "source_kind": "host",
+          "state": "source_verified"
+        },
+        {
+          "path": "trace_probe/native/trace-marker.c",
+          "anchor": "\"schema=agent1 action_id=%s phase=%s mono_ns=%\"",
+          "line": 19,
+          "source_kind": "host_fixture_native",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [
+        "CausalityAction.BEGIN",
+        "CausalityAction.END"
+      ],
+      "logged_fields": {
+        "marker": [
+          "schema=agent1",
+          "action_id",
+          "phase=BEGIN|END",
+          "mono_ns from device CLOCK_MONOTONIC"
+        ],
+        "host_action": [
+          "kind",
+          "coordinates or key_code",
+          "display_id",
+          "expected_package",
+          "expected_text",
+          "expected_content_desc",
+          "label"
+        ],
+        "native_propagation": false,
+        "collector_failure": [
+          "state=collector_error",
+          "error",
+          "app_input_observed=null",
+          "input_acknowledged=null",
+          "goal_postcondition=null"
+        ]
+      },
+      "correlation": "호스트 수집기가 직렬 실행한 명령의 device marker 구간과 입력 종류/display/좌표를 비교한다. native 모든 계층에 action_id가 전파되는 구조가 아니다.",
+      "limitations": "시간 구간 안의 다른 입력·재시도·복수 pointer가 있으면 단일 action 연결을 확정하지 않고 ambiguity를 보고해야 한다. concurrent action이나 외부 입력이 섞이면 시간 기반 매칭의 신뢰도가 낮아진다.",
+      "runtime_testability": "수집기 소스와 marker 바이너리 소스를 확인했다. tap/long_press/swipe/key를 실행하고 marker 구간·후조건·모호한 후보를 검증해야 한다.",
+      "remaining_gap": "직렬 수집기 외부에서 들어온 동일 좌표·종류 입력은 완전히 배제할 수 없다. 실패·누락은 null/ambiguity로 구분하고 native action ID 전파로 주장하지 않는다."
+    },
+    {
+      "step": 2,
+      "title": "ADB/API 입력 주입",
+      "applicable_paths": [
+        "injected_touch",
+        "injected_key"
+      ],
+      "source_anchors": [
+        {
+          "path": "frameworks/native/services/inputflinger/dispatcher/InputDispatcher.cpp",
+          "anchor": "InputEventInjectionResult InputDispatcher::injectInputEvent(",
+          "line": 4869,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [
+        "InputDispatcher.inject"
+      ],
+      "logged_fields": {
+        "IN": [
+          "id=InputEvent.getId()",
+          "aux=sync_mode"
+        ],
+        "DATA": [
+          "event_type",
+          "device_id",
+          "source",
+          "display_id",
+          "sync_mode",
+          "timeout_ms",
+          "target_uid_known",
+          "target_uid",
+          "action",
+          "x/y/raw_x/raw_y for motion",
+          "key_code/repeat_count for key",
+          "source_event_id",
+          "entry_id",
+          "entry_event_time_ns",
+          "injection_reason",
+          "injection_result",
+          "result_scope"
+        ],
+        "OUT": [
+          "result=InputEventInjectionResult"
+        ]
+      },
+      "correlation": "원본 getId()를 초기 KEY/MOTION/history Entry가 유지하는 것을 소스에서 확인했다. source_event_id와 entry_id도 명시 기록한다.",
+      "limitations": "sync_mode=NONE에서 result=0은 queued_async이며 앱 처리 완료·목표 성공을 보장하지 않는다. Binder 권한 검사에서 native 진입 전에 실패한 요청은 이 로그가 없다.",
+      "runtime_testability": "adb input tap/keyevent와 잘못된 display 등 실패 요청을 실행하고 native inject 결과와 명령 반환값을 비교한다.",
+      "remaining_gap": "Java Binder 권한 거부/호출자별 보안 판단의 세부 내부 경계는 미계측. 호스트 stderr/API 결과와 함께 보아야 한다."
+    },
+    {
+      "step": 3,
+      "title": "물리 센서·커널 입력과 evdev 진입",
+      "applicable_paths": [
+        "physical_touch",
+        "physical_key",
+        "raw_sendevent"
+      ],
+      "source_anchors": [
+        {
+          "path": "frameworks/native/services/inputflinger/reader/EventHub.cpp",
+          "anchor": "std::vector<RawEvent> EventHub::getEvents(",
+          "line": 1848,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        },
+        {
+          "path": "scripts/test-gui-trace.py",
+          "anchor": "    def gesture(",
+          "line": 84,
+          "source_kind": "host",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [],
+      "logged_fields": {
+        "available_at_next_step": [
+          "raw_time_ns",
+          "device_id",
+          "type",
+          "code",
+          "value"
+        ]
+      },
+      "correlation": "sendevent는 Linux 입력 장치에 기록되어 EventHub/InputReader 경로를 지난다. adb input 주입은 이 경로를 우회한다.",
+      "limitations": "터치 IC/펌웨어, 하드웨어 IRQ, Linux 드라이버 내부·evdev 전달 대기 시간은 현재 AOSP userspace 계측 범위 밖이다. readBatch IN은 getEvents 반환 이후다.",
+      "runtime_testability": "에뮬레이터 sendevent로 userspace 경로를 검증할 수 있다. 실물 IRQ·디지타이저 지연은 에뮬레이터로 검증할 수 없다.",
+      "remaining_gap": "실물 하드웨어 입력 지연을 알려면 해당 기기의 커널 tracepoint·드라이버 및 외부 시간 기준이 추가로 필요하다."
+    },
+    {
+      "step": 4,
+      "title": "InputReader 원시 배치와 정규화",
+      "applicable_paths": [
+        "physical_touch",
+        "physical_key",
+        "raw_sendevent"
+      ],
+      "source_anchors": [
+        {
+          "path": "frameworks/native/services/inputflinger/reader/InputReader.cpp",
+          "anchor": "void InputReader::loopOnce()",
+          "line": 139,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [
+        "InputReader.readBatch",
+        "InputReader.notifyMotion",
+        "InputReader.notifyKey"
+      ],
+      "logged_fields": {
+        "IN": [
+          "raw_time / event id",
+          "batch size / event time"
+        ],
+        "DATA": [
+          "raw_time_ns",
+          "device_id",
+          "type",
+          "code",
+          "value",
+          "action",
+          "pointers",
+          "key_code"
+        ],
+        "OUT": [
+          "normalized notification count",
+          "CPU return"
+        ]
+      },
+      "correlation": "raw 시간과 정규화 notify의 eventTime, 배치 안의 중첩 순서를 함께 사용한다. 이후는 event ID로 Dispatcher를 연결한다.",
+      "limitations": "원시 좌표는 ABS 축 코드/value이며 픽셀 좌표와 동일하다고 볼 수 없다. 디스플레이 회전·축 범위·후속 변환을 구분해야 한다.",
+      "runtime_testability": "원시 tap/key를 넣어 raw batch 시간→notify ID→앱 전달/ACK를 검사한다.",
+      "remaining_gap": "각 mapper/calibration/palm rejection/장치별 필터의 모든 내부 결정은 개별 계측하지 않는다."
+    },
+    {
+      "step": 5,
+      "title": "정책 처리·폐기",
+      "applicable_paths": [
+        "physical_touch",
+        "physical_key",
+        "raw_sendevent",
+        "injected_touch",
+        "injected_key"
+      ],
+      "source_anchors": [
+        {
+          "path": "frameworks/native/services/inputflinger/dispatcher/InputDispatcher.cpp",
+          "anchor": "void InputDispatcher::dropInboundEventLocked(",
+          "line": 1502,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [
+        "InputDispatcher.drop"
+      ],
+      "logged_fields": {
+        "IN": [
+          "id=event",
+          "aux=DropReason"
+        ],
+        "DATA": [
+          "drop_reason",
+          "event_type",
+          "event_time_ns",
+          "injected",
+          "reason_hex",
+          "reason_truncated"
+        ],
+        "OUT": [
+          "CPU return"
+        ]
+      },
+      "correlation": "실제 폐기 결정의 이벤트 ID를 입력 경로와 연결한다. DropReason은 NOT_DROPPED=0, POLICY=1, DISABLED=2, BLOCKED=3, STALE=4, NO_POINTER_CAPTURE=5다.",
+      "limitations": "모든 전달 실패가 dropInboundEventLocked를 호출하지 않는다. 대상 미발견·주입 실패·publish 오류 등 별도 결과도 함께 보아야 한다.",
+      "runtime_testability": "조건부 실패 경로다. 안전한 재현이 없다면 소스 확인/미관측으로 보고한다.",
+      "remaining_gap": "정책 콜백 전체와 모든 취소·fallback 합성의 원인 계보는 완전하게 계측하지 않는다."
+    },
+    {
+      "step": 6,
+      "title": "여러 대상에 대한 포인터 분할과 ID 변경",
+      "applicable_paths": [
+        "split_multitouch"
+      ],
+      "source_anchors": [
+        {
+          "path": "frameworks/native/services/inputflinger/dispatcher/InputDispatcher.cpp",
+          "anchor": "std::unique_ptr<MotionEntry> InputDispatcher::splitMotionEvent(",
+          "line": 4456,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [
+        "InputDispatcher.splitMotion"
+      ],
+      "logged_fields": {
+        "IN": [
+          "id=parent event",
+          "aux=parent pointer count"
+        ],
+        "DATA": [
+          "split_valid",
+          "parent_event_id",
+          "child_event_id",
+          "action",
+          "pointers",
+          "reason=pointer_count_mismatch",
+          "expected_pointers",
+          "actual_pointers"
+        ],
+        "OUT": [
+          "out_id=child event when created"
+        ]
+      },
+      "correlation": "분할은 mIdGenerator.nextId()로 새 ID를 만든다. 단순 동일-ID 교집합 대신 부모→자식 관계를 따라야 한다.",
+      "limitations": "단일 창 단일 포인터 tap에서는 실행되지 않을 수 있다. split 관련 결과만 관측하며 모든 재합성 입력의 계보는 아니다.",
+      "runtime_testability": "여러 창으로 나뉘는 실제 멀티터치 시나리오가 필요하다. 단일 tap 통과를 분할 검증으로 계산하지 않는다.",
+      "remaining_gap": "key repeat/fallback/cancel 등 재합성 경로의 명시적 부모 ID 연결은 추가 검토 대상이다."
+    },
+    {
+      "step": 7,
+      "title": "입력 대상 창의 실제 포커스",
+      "applicable_paths": [
+        "focus_change"
+      ],
+      "source_anchors": [
+        {
+          "path": "frameworks/native/services/inputflinger/dispatcher/InputDispatcher.cpp",
+          "anchor": "void InputDispatcher::onFocusChangedLocked(",
+          "line": 7059,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        },
+        {
+          "path": "frameworks/base/core/java/android/view/ViewRootImpl.java",
+          "anchor": "    private void dispatchFocusEvent(boolean hasWindowFocus, boolean fakeFocus)",
+          "line": 4670,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [
+        "InputDispatcher.focusChanged",
+        "ViewRoot.windowFocus"
+      ],
+      "logged_fields": {
+        "native": [
+          "display",
+          "focus_role=old|new",
+          "token_present",
+          "target_known",
+          "window_id",
+          "target_pid",
+          "target_uid",
+          "window_name_hex",
+          "package_hex",
+          "reason_hex"
+        ],
+        "app": [
+          "package",
+          "root_instance",
+          "window_type",
+          "display_id",
+          "accessibility_window_id",
+          "window_focus",
+          "root_view_class",
+          "fakeFocus via aux",
+          "applied focus via out_id"
+        ]
+      },
+      "correlation": "포커스 결정 측의 창/PID와 앱에서 실제 적용한 focus 상태를 나눠 관측한다.",
+      "limitations": "키보드 focus·View focus·접근성 focus·top task는 서로 다른 상태다. 가짜 focus는 실제 입력 focus와 동일하게 해석하면 안 된다.",
+      "runtime_testability": "테스트 앱 dialog 열기/닫기로 같은 앱 안의 창 전환을 검사하고 앱 전환과 구분한다.",
+      "remaining_gap": "IME/접근성/멀티디스플레이의 모든 focus 요청 원인과 세부 상태 전이를 기록하는 것은 아니다."
+    },
+    {
+      "step": 8,
+      "title": "선택한 채널과 대상에 실제 발행",
+      "applicable_paths": [
+        "all_dispatched_input"
+      ],
+      "source_anchors": [
+        {
+          "path": "frameworks/native/services/inputflinger/dispatcher/InputDispatcher.cpp",
+          "anchor": "void InputDispatcher::startDispatchCycleLocked(",
+          "line": 3814,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [
+        "InputDispatcher.publish"
+      ],
+      "logged_fields": {
+        "IN": [
+          "event ID",
+          "dispatch seq"
+        ],
+        "DATA": [
+          "event_type",
+          "injected",
+          "monitor",
+          "foreground",
+          "target_known",
+          "window_id",
+          "target_pid",
+          "target_uid",
+          "display_id",
+          "window_left/top/right/bottom",
+          "package_hex",
+          "window_name_hex",
+          "channel_hex",
+          "action",
+          "source",
+          "event_time_ns",
+          "pointer_id",
+          "entry_x/y",
+          "pressure",
+          "coord_space=dispatcher_entry",
+          "key_code",
+          "repeat_count"
+        ],
+        "OUT": [
+          "actual publisher status"
+        ]
+      },
+      "correlation": "event ID+전송 순번을 앱 InputReceiver와 연결한다. target_pid/package/window_id가 실제 목적지 식별자다.",
+      "limitations": "한 입력이 모니터·spy·앱에 여러 번 발행될 수 있다. foreground/monitor/target_known을 구분해야 한다. entry 좌표를 임의로 앱 local 좌표라고 해석하지 않는다.",
+      "runtime_testability": "tap/swipe/key 후 expected package/PID에 대한 foreground publish와 앱 수신을 확인한다.",
+      "remaining_gap": "publish 성공은 채널에 쓴 결과이며 앱 소비나 작업 성공이 아니다. 창 정보 없는 모니터는 target_known=0이다."
+    },
+    {
+      "step": 9,
+      "title": "앱 채널 수신·처리 완료 응답",
+      "applicable_paths": [
+        "all_dispatched_input"
+      ],
+      "source_anchors": [
+        {
+          "path": "frameworks/base/core/java/android/view/InputEventReceiver.java",
+          "anchor": "    private void dispatchInputEvent(int seq, InputEvent event)",
+          "line": 307,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        },
+        {
+          "path": "frameworks/base/core/java/android/view/InputEventReceiver.java",
+          "anchor": "    public final void finishInputEvent(InputEvent event, boolean handled)",
+          "line": 213,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        },
+        {
+          "path": "frameworks/native/services/inputflinger/dispatcher/InputDispatcher.cpp",
+          "anchor": "void InputDispatcher::doDispatchCycleFinishedCommand(",
+          "line": 6506,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [
+        "InputReceiver.dispatchInput",
+        "InputReceiver.finishInput",
+        "InputDispatcher.ack"
+      ],
+      "logged_fields": {
+        "receive": [
+          "event ID",
+          "aux=dispatch seq",
+          "pid/tid"
+        ],
+        "finish": [
+          "aux=handled",
+          "dispatch_seq",
+          "event_time_ns"
+        ],
+        "ack": [
+          "id=dispatch seq",
+          "out_id=event ID",
+          "result=handled",
+          "consume_ns",
+          "finish_ns"
+        ]
+      },
+      "correlation": "목적지 PID와 event ID/전송 순번을 함께 사용한다. Java signed ID와 native ID는 동일 32비트 값으로 정규화한다.",
+      "limitations": "handled=1은 이벤트 소비를 뜻한다. 저장·로그인·요소 선택 등 비즈니스 목표 성공을 뜻하지 않는다.",
+      "runtime_testability": "앱 수신→finish→해당 전송 순번 ACK까지 검증한다.",
+      "remaining_gap": "batched/coalesced motion, 취소·재합성·fallback의 모든 상관관계는 별도 경로 검증이 필요하다."
+    },
+    {
+      "step": 10,
+      "title": "ViewRoot 입력 대기·전달",
+      "applicable_paths": [
+        "android_view_input"
+      ],
+      "source_anchors": [
+        {
+          "path": "frameworks/base/core/java/android/view/ViewRootImpl.java",
+          "anchor": "    void enqueueInputEvent(InputEvent event,",
+          "line": 10113,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        },
+        {
+          "path": "frameworks/base/core/java/android/view/ViewRootImpl.java",
+          "anchor": "    private void deliverInputEvent(QueuedInputEvent q)",
+          "line": 10210,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        },
+        {
+          "path": "frameworks/base/core/java/android/view/ViewRootImpl.java",
+          "anchor": "    private void finishInputEvent(QueuedInputEvent q)",
+          "line": 10280,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [
+        "ViewRoot.enqueueInput",
+        "ViewRoot.deliverInput",
+        "ViewRoot.finishInput"
+      ],
+      "logged_fields": {
+        "common": [
+          "event ID",
+          "event time",
+          "package",
+          "root_instance",
+          "window_type",
+          "display_id",
+          "accessibility_window_id",
+          "window_focus",
+          "window dimensions/position",
+          "root_view_id/class"
+        ],
+        "input": [
+          "queue_flags",
+          "source",
+          "device_id",
+          "event_display_id",
+          "motion action/count/local_x/y/raw_x/y",
+          "key_code/repeat_count"
+        ],
+        "finish": [
+          "handled via aux"
+        ]
+      },
+      "correlation": "native publish PID→앱 ViewRoot의 창 identity→event ID를 연결한다.",
+      "limitations": "ViewRoot에서 입력 파이프라인의 모든 IME/native pre/post stage를 별도 span으로 계측하지 않는다. Motion 상세는 첫 pointer 좌표 중심이다.",
+      "runtime_testability": "기본 View 앱, dialog, 입력창에서 목적지 창/좌표/ID를 확인한다.",
+      "remaining_gap": "InputStage별 지연과 IME로 소비된 입력의 상세 내부 원인은 추후 세분화할 수 있다."
+    },
+    {
+      "step": 11,
+      "title": "실제 base View 터치 대상",
+      "applicable_paths": [
+        "base_view_dispatch"
+      ],
+      "source_anchors": [
+        {
+          "path": "frameworks/base/core/java/android/view/View.java",
+          "anchor": "    public boolean dispatchTouchEvent(MotionEvent event)",
+          "line": 16442,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        },
+        {
+          "path": "frameworks/base/core/java/android/view/View.java",
+          "anchor": "    private void noteCausalityViewIdentity(",
+          "line": 8048,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [
+        "View.dispatchTouch"
+      ],
+      "logged_fields": {
+        "IN": [
+          "event ID/time"
+        ],
+        "DATA": [
+          "action=DOWN|UP|CANCEL",
+          "view_instance",
+          "view_id",
+          "resource",
+          "view_class",
+          "package",
+          "accessibility_view_id/window_id",
+          "attached",
+          "enabled",
+          "clickable",
+          "long_clickable",
+          "focused",
+          "window_focus",
+          "visibility",
+          "bounds_space=screen_api",
+          "bounds_l/t/r/b",
+          "pointer_count",
+          "local_x/y",
+          "raw_x/y"
+        ],
+        "OUT": [
+          "handled boolean"
+        ]
+      },
+      "correlation": "base View dispatch의 event ID와 뷰 identity를 연결한다. 동일 view_id가 중복되거나 NO_ID일 수 있어 PID+view_instance도 필요하다.",
+      "limitations": "MOVE는 이 지점에서 의도적으로 제외된다. ViewGroup/커스텀 override가 super를 호출하지 않으면 이 base 메서드의 span이 없다. Compose/WebView/Canvas virtual 자식 모두가 View 객체인 것은 아니다.",
+      "runtime_testability": "표준 Button/EditText 및 경계 DOWN/UP/CANCEL을 검사한다.",
+      "remaining_gap": "Compose semantics node·WebView DOM·Canvas 내부 요소·Flutter widget의 정확한 hit target은 toolkit별 추가 관찰이 필요하다."
+    },
+    {
+      "step": 12,
+      "title": "클릭·롱클릭의 의미 경계",
+      "applicable_paths": [
+        "base_view_click",
+        "base_view_long_click"
+      ],
+      "source_anchors": [
+        {
+          "path": "frameworks/base/core/java/android/view/View.java",
+          "anchor": "    public boolean performClick()",
+          "line": 8019,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        },
+        {
+          "path": "frameworks/base/core/java/android/view/View.java",
+          "anchor": "    public boolean performLongClick(float x, float y)",
+          "line": 8133,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [
+        "View.performClick",
+        "View.performLongClick"
+      ],
+      "logged_fields": {
+        "DATA": [
+          "before/after View identity/state",
+          "anchor_x/y for long click"
+        ],
+        "OUT": [
+          "listener/context-menu handled result"
+        ]
+      },
+      "correlation": "동일 프로세스의 view_instance와 바로 앞 touch 경계 또는 접근성 action/키 입력 구간을 연결한다. event ID가 performClick 인자로 직접 전파되지는 않는다.",
+      "limitations": "performClick은 터치 외에 접근성·키·앱 코드로도 호출된다. true여도 목표 작업 성공은 아니다. override가 super를 건너뛰거나 Compose 가상 요소를 직접 처리하면 누락될 수 있다.",
+      "runtime_testability": "실제 Button 클릭·롱클릭과 counter/status의 스냅샷 조건을 함께 확인한다.",
+      "remaining_gap": "listener 내부 도메인 로직·네트워크·저장 완료·intent 결과 등은 해당 앱의 상태 조건으로 검증해야 한다."
+    },
+    {
+      "step": 13,
+      "title": "텍스트 입력·조합·삭제",
+      "applicable_paths": [
+        "base_input_connection"
+      ],
+      "source_anchors": [
+        {
+          "path": "frameworks/base/core/java/android/view/inputmethod/BaseInputConnection.java",
+          "anchor": "    public boolean commitText(CharSequence text, int newCursorPosition)",
+          "line": 239,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        },
+        {
+          "path": "frameworks/base/core/java/android/view/inputmethod/BaseInputConnection.java",
+          "anchor": "    public boolean setComposingText(CharSequence text, int newCursorPosition)",
+          "line": 761,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        },
+        {
+          "path": "frameworks/base/core/java/android/view/inputmethod/BaseInputConnection.java",
+          "anchor": "    public boolean finishComposingText()",
+          "line": 509,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        },
+        {
+          "path": "frameworks/base/core/java/android/view/inputmethod/BaseInputConnection.java",
+          "anchor": "    public boolean deleteSurroundingText(int beforeLength, int afterLength)",
+          "line": 267,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        },
+        {
+          "path": "frameworks/base/core/java/android/view/inputmethod/BaseInputConnection.java",
+          "anchor": "    public boolean deleteSurroundingTextInCodePoints(int beforeLength, int afterLength)",
+          "line": 442,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [
+        "InputConnection.commitText",
+        "InputConnection.setComposingText",
+        "InputConnection.finishComposingText",
+        "InputConnection.deleteSurroundingText",
+        "InputConnection.deleteSurroundingTextInCodePoints"
+      ],
+      "logged_fields": {
+        "IN": [
+          "target View ID",
+          "cursor position or delete-before length via aux"
+        ],
+        "DATA": [
+          "view_instance",
+          "fallback",
+          "input_length",
+          "before_length",
+          "after_length",
+          "unit=utf16|codepoints"
+        ],
+        "OUT": [
+          "actual boolean return"
+        ]
+      },
+      "correlation": "표준 InputConnection 대상 View identity와 TextView 변화/스냅샷을 연결한다. 텍스트 내용 자체는 로그에 남기지 않는다.",
+      "limitations": "커스텀 InputConnection이 base 메서드를 호출하지 않으면 계측되지 않는다. IME 프로세스/바인딩/IPC 전체 계층을 계측하지 않는다.",
+      "runtime_testability": "fixture가 실제 EditText.onCreateInputConnection 결과에 composition/commit/delete를 실행한다. 이는 실행 중인 IME 서비스의 IPC 테스트가 아니다.",
+      "remaining_gap": "실제 소프트키보드 서비스와의 IPC, IME session 변경·후보 선택·selection/span 상태의 전체 추적은 별도 검증 대상이다."
+    },
+    {
+      "step": 14,
+      "title": "TextView 내용 변경 통지",
+      "applicable_paths": [
+        "text_view"
+      ],
+      "source_anchors": [
+        {
+          "path": "frameworks/base/core/java/android/widget/TextView.java",
+          "anchor": "    void sendOnTextChanged(CharSequence text, int start, int before, int after)",
+          "line": 12728,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [
+        "TextView.textChanged"
+      ],
+      "logged_fields": {
+        "IN": [
+          "View ID",
+          "identity hash via aux"
+        ],
+        "DATA": [
+          "view_instance",
+          "new_length",
+          "change_start",
+          "removed_count",
+          "added_count"
+        ],
+        "OUT": [
+          "callback function return"
+        ]
+      },
+      "correlation": "InputConnection의 대상 View와 인스턴스/변경 범위를 연결한다.",
+      "limitations": "문자열을 직접 기록하지 않으므로 같은 길이의 다른 텍스트·비밀번호 실제 내용을 여기서 판별할 수 없다. 모든 custom editor·Compose state는 TextView가 아니다.",
+      "runtime_testability": "EditText의 commit/composition/delete 후 길이 변화와 스냅샷의 명시적 예상 결과를 검사한다.",
+      "remaining_gap": "정확한 텍스트 의미·입력 검증 오류는 앱이 접근성으로 노출한 결과 또는 앱별 후조건이 필요하다."
+    },
+    {
+      "step": 15,
+      "title": "UI 관찰과 접근성 의미 상태",
+      "applicable_paths": [
+        "host_observation"
+      ],
+      "source_anchors": [
+        {
+          "path": "scripts/test-gui-trace.py",
+          "anchor": "def hierarchy(",
+          "line": 127,
+          "source_kind": "host",
+          "state": "source_verified"
+        },
+        {
+          "path": "scripts/gui-agent-feedback.py",
+          "anchor": "def run_action(",
+          "line": 244,
+          "source_kind": "host",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [],
+      "logged_fields": {
+        "existing_test": [
+          "uiautomator XML",
+          "content-desc counter/status",
+          "screen bounds"
+        ],
+        "host_contract": [
+          "before/after XML",
+          "before/after PNG file hashes",
+          "semantic node-list hashes",
+          "focused window dump",
+          "observed_packages",
+          "expected_package_visible",
+          "package-filtered expected text/content-desc postcondition"
+        ]
+      },
+      "correlation": "호스트가 관찰한 패키지·resource/bounds/content-desc와 native/app 로그를 action 구간별로 비교한다. 접근성 ID가 없으면 null/NO_ID를 유지한다.",
+      "limitations": "프레임워크 계층 로그는 모든 accessibility event/semantic tree delta를 기록하지 않는다. 앱이 semantics를 제공하지 않는 가상 요소는 XML에서 보이지 않을 수 있다.",
+      "runtime_testability": "전후 XML 및 화면 이미지, expected condition의 실제 변화 여부를 검사한다.",
+      "remaining_gap": "접근성 semantic 변화는 노드 목록 hash의 변화이며 실제 변경된 요소의 의미를 분석한 delta는 아니다. custom renderer·가상 요소·의미상 성공에는 추가 후조건/vision 검증이 필요하다."
+    },
+    {
+      "step": 16,
+      "title": "창·태스크 및 시스템 앱 분기",
+      "applicable_paths": [
+        "window_or_task_change",
+        "systemui",
+        "launcher",
+        "settings"
+      ],
+      "source_anchors": [
+        {
+          "path": "frameworks/base/services/core/java/com/android/server/wm/WindowManagerService.java",
+          "anchor": "    private int relayoutWindowInner(",
+          "line": 2313,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        },
+        {
+          "path": "frameworks/base/services/core/java/com/android/server/wm/RootWindowContainer.java",
+          "anchor": "    private void applySurfaceChangesTransaction()",
+          "line": 964,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        },
+        {
+          "path": "frameworks/base/libs/WindowManager/Shell/src/com/android/wm/shell/ShellTaskOrganizer.java",
+          "anchor": "    public void onTaskAppeared(",
+          "line": 485,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        },
+        {
+          "path": "frameworks/base/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowView.java",
+          "anchor": "    public boolean dispatchTouchEvent(MotionEvent ev)",
+          "line": 124,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [
+        "WindowManager.relayout",
+        "WindowManager.surfacePlacement",
+        "WMShell.taskAppeared",
+        "WMShell.taskChanged",
+        "SystemUI.dispatchTouch",
+        "SystemUI.draw",
+        "Launcher.dispatchTouch",
+        "Launcher.draw",
+        "Settings.homeTouch",
+        "Settings.dispatchTouch"
+      ],
+      "logged_fields": {
+        "wm": [
+          "client_pid",
+          "requested_width/height",
+          "visibility",
+          "transaction_id",
+          "relayout flags"
+        ],
+        "shell": [
+          "task ID",
+          "display ID"
+        ],
+        "system_apps": [
+          "event_time_ms/action",
+          "handled",
+          "draw size"
+        ]
+      },
+      "correlation": "창·태스크 변경은 입력/프레임 경로와 병행하는 분기다. 모든 touch마다 모든 시스템 앱이 실행되는 것은 아니다.",
+      "limitations": "task ID와 top-focus는 동일하지 않다. 기존 시스템 앱 touch 경계에는 event ID 대신 event_time_ms가 있어 단독으로 전역 유일하지 않다.",
+      "runtime_testability": "앱 실행·dialog·Home·shade·Settings를 각각 조작해 조건부 경계를 검사한다.",
+      "remaining_gap": "Activity lifecycle/intent 처리·모든 시스템 팝업의 의미 상태는 개별 계측하지 않는다. host window snapshots로 보완한다."
+    },
+    {
+      "step": 17,
+      "title": "화면 갱신 순회와 프레임 스케줄링",
+      "applicable_paths": [
+        "android_hwui_frame"
+      ],
+      "source_anchors": [
+        {
+          "path": "frameworks/base/core/java/android/view/ViewRootImpl.java",
+          "anchor": "    void doTraversal()",
+          "line": 2908,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        },
+        {
+          "path": "frameworks/base/core/java/android/view/Choreographer.java",
+          "anchor": "    void doFrame(long frameTimeNanos, int frame,",
+          "line": 846,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [
+        "ViewRoot.traversal",
+        "Choreographer.doFrame"
+      ],
+      "logged_fields": {
+        "IN": [
+          "vsync ID",
+          "frame time",
+          "traversal scheduled flag"
+        ],
+        "DATA": [
+          "ViewRoot window identity"
+        ],
+        "OUT": [
+          "CPU callback/traversal return"
+        ]
+      },
+      "correlation": "입력 이후 발생한 vsync ID를 HWUI와 연결한다.",
+      "limitations": "traversal/doFrame이 실행됐어도 그 입력이 새 픽셀을 만들었다는 뜻은 아니다. measure/layout/draw 전체 자식 호출과 animation 상태를 개별 계측하지 않는다.",
+      "runtime_testability": "입력 후 프레임 요청·vsync ID 및 실제 UI 관찰 결과를 함께 검사한다.",
+      "remaining_gap": "관련 프레임이 아닌 주기 animation·외부 이벤트의 프레임이 있을 수 있다. 단순 시간 근접만으로 인과를 확정하지 않는다."
+    },
+    {
+      "step": 18,
+      "title": "HWUI 상태 동기화·그리기 가능 여부",
+      "applicable_paths": [
+        "android_hwui_frame"
+      ],
+      "source_anchors": [
+        {
+          "path": "frameworks/base/libs/hwui/renderthread/DrawFrameTask.cpp",
+          "anchor": "int DrawFrameTask::drawFrame()",
+          "line": 73,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        },
+        {
+          "path": "frameworks/base/libs/hwui/renderthread/DrawFrameTask.cpp",
+          "anchor": "void DrawFrameTask::run()",
+          "line": 94,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [
+        "HWUI.syncAndDraw",
+        "HWUI.drawFrame"
+      ],
+      "logged_fields": {
+        "IN": [
+          "vsync ID"
+        ],
+        "DATA": [
+          "input_id",
+          "can_draw",
+          "can_unblock_ui",
+          "skip_reason",
+          "texture_only"
+        ],
+        "OUT": [
+          "syncAndDraw mSyncResult",
+          "CPU task return"
+        ]
+      },
+      "correlation": "input_id→vsync ID의 실제 framework 연결점이다. skip_reason이 있으면 그리기 진행과 구분한다.",
+      "limitations": "input_id=0 또는 invalid 값인 프레임도 있다. 한 입력이 여러 프레임/상태 갱신으로 이어질 수 있고 단일 프레임으로 완결되는 것은 아니다.",
+      "runtime_testability": "실제 입력 뒤 input_id와 frame ID를 검사하고 can_draw/skip 값을 관측한다.",
+      "remaining_gap": "모든 skip reason이 정상 테스트에서 발생하지 않는다. 미관측 사유를 자동 통과시키지 않는다."
+    },
+    {
+      "step": 19,
+      "title": "HWUI·Skia 실제 그리기",
+      "applicable_paths": [
+        "android_hwui_frame"
+      ],
+      "source_anchors": [
+        {
+          "path": "frameworks/base/libs/hwui/renderthread/CanvasContext.cpp",
+          "anchor": "void CanvasContext::draw(bool solelyTextureViewUpdates)",
+          "line": 573,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        },
+        {
+          "path": "frameworks/base/libs/hwui/pipeline/skia/SkiaPipeline.cpp",
+          "anchor": "void SkiaPipeline::renderFrame(",
+          "line": 350,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [
+        "HWUI.render",
+        "Skia.renderFrame"
+      ],
+      "logged_fields": {
+        "IN": [
+          "vsync",
+          "texture update flag",
+          "RenderNode count"
+        ],
+        "DATA": [
+          "skipped",
+          "skip_reason",
+          "did_draw",
+          "dirty bounds",
+          "input_id",
+          "frame_number",
+          "surface_id"
+        ],
+        "OUT": [
+          "CPU draw return"
+        ]
+      },
+      "correlation": "HWUI render의 vsync/input/frame/surface 번호를 후속 buffer 제출과 연결한다.",
+      "limitations": "Skia의 모든 draw command, Compose recomposition/layout node, WebView DOM draw는 계측하지 않는다. Flutter/GL/Vulkan 등 독립 renderer는 HWUI 경로 전체를 통과하지 않을 수 있다.",
+      "runtime_testability": "기본 View 앱에서 실제 draw와 dirty region을 확인한다. custom renderer는 별도 경로로 분류한다.",
+      "remaining_gap": "독립 toolkit의 입력→자체 GPU 작업/버퍼 관계는 toolkit별 계측이 추가로 필요할 수 있다."
+    },
+    {
+      "step": 20,
+      "title": "swap/queue CPU 제출 결과",
+      "applicable_paths": [
+        "android_hwui_frame"
+      ],
+      "source_anchors": [
+        {
+          "path": "frameworks/base/libs/hwui/renderthread/CanvasContext.cpp",
+          "anchor": "    bool didSwap = mRenderPipeline->swapBuffers(",
+          "line": 690,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [
+        "HWUI.render"
+      ],
+      "logged_fields": {
+        "DATA": [
+          "require_swap",
+          "did_swap",
+          "did_draw",
+          "error",
+          "command_submission_ns",
+          "swap_completed_ns",
+          "dequeue_duration_ns",
+          "queue_duration_ns",
+          "completion=cpu_submission"
+        ],
+        "OUT": [
+          "result=error",
+          "out_id=frame only if swap/draw succeeded"
+        ]
+      },
+      "correlation": "해당 frame_number/surface_id가 실제 제출됐는지 확인한다.",
+      "limitations": "swap 완료는 CPU/producer 제출의 완료 경계다. GPU 완료나 패널 표시 완료로 해석하지 않는다.",
+      "runtime_testability": "성공한 swap과 실제 Surface/BufferQueue/SurfaceControl 출력을 연결한다.",
+      "remaining_gap": "pipeline backend 내부의 모든 EGL/Vulkan 호출과 각 GPU command 완료는 계측하지 않는다."
+    },
+    {
+      "step": 21,
+      "title": "Surface와 BufferQueue 생산·소비",
+      "applicable_paths": [
+        "buffer_queue_path"
+      ],
+      "source_anchors": [
+        {
+          "path": "frameworks/native/libs/gui/Surface.cpp",
+          "anchor": "int Surface::queueBuffer(",
+          "line": 1122,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        },
+        {
+          "path": "frameworks/native/libs/gui/BufferQueueProducer.cpp",
+          "anchor": "status_t BufferQueueProducer::queueBuffer(",
+          "line": 884,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        },
+        {
+          "path": "frameworks/native/libs/gui/BufferQueueConsumer.cpp",
+          "anchor": "status_t BufferQueueConsumer::acquireBuffer(",
+          "line": 79,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [
+        "Surface.queueBuffer",
+        "BufferQueue.queue",
+        "BufferQueue.acquire"
+      ],
+      "logged_fields": {
+        "IN": [
+          "frame ID/fence fd",
+          "queue ID",
+          "slot or expectedPresent"
+        ],
+        "OUT": [
+          "out_id=frame number on recorded success paths",
+          "recorded return status"
+        ]
+      },
+      "correlation": "큐 ID+프레임 번호를 짝지어 생산·소비를 연결한다.",
+      "limitations": "프레임 번호는 Surface/queue별 값이며 전역 ID가 아니다. acquire는 consumer가 버퍼를 얻은 것이며 표시 완료가 아니다. 일부 early return 결과는 result_known=0이다.",
+      "runtime_testability": "실제 렌더링 뒤 queue/acquire의 동일 queue+frame를 검사한다.",
+      "remaining_gap": "모든 버퍼 drop/release/dequeue wait 경계와 fence 신호를 개별 계측하지 않는다."
+    },
+    {
+      "step": 22,
+      "title": "SurfaceControl 버퍼 설정과 트랜잭션",
+      "applicable_paths": [
+        "surface_control_path"
+      ],
+      "source_anchors": [
+        {
+          "path": "frameworks/native/libs/gui/SurfaceComposerClient.cpp",
+          "anchor": "SurfaceComposerClient::Transaction& SurfaceComposerClient::Transaction::setBuffer(",
+          "line": 1707,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        },
+        {
+          "path": "frameworks/native/libs/gui/SurfaceComposerClient.cpp",
+          "anchor": "status_t SurfaceComposerClient::Transaction::apply(",
+          "line": 1164,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [
+        "SurfaceControl.setBuffer",
+        "SurfaceControl.apply"
+      ],
+      "logged_fields": {
+        "IN": [
+          "transaction ID",
+          "producer ID/state count"
+        ],
+        "DATA": [
+          "buffer_id",
+          "layer_id",
+          "producer_id"
+        ],
+        "OUT": [
+          "frame number for setBuffer",
+          "actual recorded apply return"
+        ]
+      },
+      "correlation": "transaction ID→layer/buffer/frame를 연결하고 SF 수신과 동일 transaction ID를 비교한다.",
+      "limitations": "apply 반환이 CPU/Binder 제출 경계일 뿐 화면에 반영 완료를 뜻하지 않는다. 병합 트랜잭션은 단일 ID 일대일 관계가 아니다.",
+      "runtime_testability": "버퍼 frame/ID와 SF transaction+merged IDs를 함께 확인한다.",
+      "remaining_gap": "트랜잭션 내 모든 layer-state 필드/transform/alpha/visibility diff를 전부 기록하는 것은 아니다."
+    },
+    {
+      "step": 23,
+      "title": "SurfaceFlinger 트랜잭션 수신",
+      "applicable_paths": [
+        "surface_control_path"
+      ],
+      "source_anchors": [
+        {
+          "path": "frameworks/native/services/surfaceflinger/SurfaceFlinger.cpp",
+          "anchor": "status_t SurfaceFlinger::setTransactionState(",
+          "line": 5260,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [
+        "SurfaceFlinger.transaction"
+      ],
+      "logged_fields": {
+        "IN": [
+          "transaction ID",
+          "state count"
+        ],
+        "DATA": [
+          "vsync_id",
+          "states",
+          "displays",
+          "merged_transaction_id",
+          "frame_number"
+        ],
+        "OUT": [
+          "recorded return status"
+        ]
+      },
+      "correlation": "SurfaceControl.apply ID와 수신 ID, frameTimeline vsync를 연결한다.",
+      "limitations": "수신은 적용/선택/합성/표시 완료와 구별해야 한다. 프레임 후보가 나중에 대체되거나 합성이 생략될 수 있다.",
+      "runtime_testability": "전송/수신 ID 및 입력 프레임의 vsync 연결을 검사한다.",
+      "remaining_gap": "모든 transaction queue 대기·병합 결정과 state별 검증 실패 원인을 독립 span으로 나누지는 않는다."
+    },
+    {
+      "step": 24,
+      "title": "SurfaceFlinger 실제 latch 선택",
+      "applicable_paths": [
+        "surfaceflinger_modern",
+        "surfaceflinger_legacy"
+      ],
+      "source_anchors": [
+        {
+          "path": "frameworks/native/services/surfaceflinger/SurfaceFlinger.cpp",
+          "anchor": "\"frontend=modern vsync_known=1",
+          "line": 2570,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        },
+        {
+          "path": "frameworks/native/services/surfaceflinger/SurfaceFlinger.cpp",
+          "anchor": "bool SurfaceFlinger::latchBuffers()",
+          "line": 4692,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [
+        "SurfaceFlinger.latch"
+      ],
+      "logged_fields": {
+        "IN": [
+          "layer ID",
+          "modern vsync via aux"
+        ],
+        "DATA": [
+          "frontend",
+          "vsync_known",
+          "candidate_frame_number",
+          "owner_pid/uid modern only",
+          "refresh_required",
+          "new_buffer_latched",
+          "buffer_present",
+          "active_buffer_id",
+          "latch_time_ns"
+        ],
+        "OUT": [
+          "result=didLatch",
+          "out_id=frame when latched buffer present"
+        ]
+      },
+      "correlation": "후보 버퍼와 현재 선택된 active_buffer_id/frame를 구분한다. new_buffer_latched가 실제 교체 여부를 보조한다.",
+      "limitations": "legacy 경계는 vsync_known=0으로 현재 vsync를 억지 생성하지 않는다. didLatch에는 색상/상태 갱신이 포함될 수 있어 새 버퍼 여부와 함께 봐야 한다.",
+      "runtime_testability": "활성 frontend에서 후보→새 active buffer를 관측한다. 다른 frontend는 별도 기동 설정 없이는 미관측일 수 있다.",
+      "remaining_gap": "latch를 호출하지 않고 지나간 모든 후보의 세부 미선택 사유를 개별 로그로 기록하지 않는다."
+    },
+    {
+      "step": 25,
+      "title": "SurfaceFlinger commit 및 CPU 합성",
+      "applicable_paths": [
+        "surfaceflinger_frame"
+      ],
+      "source_anchors": [
+        {
+          "path": "frameworks/native/services/surfaceflinger/SurfaceFlinger.cpp",
+          "anchor": "bool SurfaceFlinger::commit(",
+          "line": 2627,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        },
+        {
+          "path": "frameworks/native/services/surfaceflinger/SurfaceFlinger.cpp",
+          "anchor": "CompositeResultsPerDisplay SurfaceFlinger::composite(",
+          "line": 2786,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [
+        "SurfaceFlinger.commit",
+        "SurfaceFlinger.composite"
+      ],
+      "logged_fields": {
+        "commit": [
+          "vsync",
+          "must_composite",
+          "will_composite",
+          "present_fences_supported",
+          "result=willComposite"
+        ],
+        "composite": [
+          "vsync",
+          "physical_outputs",
+          "out_id=output count",
+          "completion=cpu_composition"
+        ]
+      },
+      "correlation": "commit의 합성 필요/실행 여부와 같은 프레임의 composite를 구분한다.",
+      "limitations": "물리 output 수와 CPU 합성 종료는 각각 표시 완료를 의미하지 않는다. 일부 early return은 결과 미기록이다.",
+      "runtime_testability": "합성할 프레임에서 will_composite와 composite/RenderEngine 경계를 확인한다.",
+      "remaining_gap": "HWC overlay-only 등에는 RenderEngine 클라이언트 합성이 없을 수 있다. 무조건 RenderEngine 존재를 요구하면 안 된다."
+    },
+    {
+      "step": 26,
+      "title": "RenderEngine GPU 작업 제출",
+      "applicable_paths": [
+        "client_composition"
+      ],
+      "source_anchors": [
+        {
+          "path": "frameworks/native/libs/renderengine/skia/SkiaRenderEngine.cpp",
+          "anchor": "void SkiaRenderEngine::drawLayersInternal(",
+          "line": 683,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [
+        "RenderEngine.submitLayers"
+      ],
+      "logged_fields": {
+        "IN": [
+          "target buffer ID",
+          "layer count"
+        ],
+        "DATA": [
+          "input_index",
+          "input_buffer_id",
+          "gpu_fence_fd",
+          "completion=asynchronous"
+        ],
+        "OUT": [
+          "submission result or BAD_VALUE error"
+        ]
+      },
+      "correlation": "SurfaceControl/SF에서 추적한 버퍼가 합성 입력에 실제 등장하는지 비교한다.",
+      "limitations": "이 span은 CPU의 작업 제출이다. fence fd는 해당 프로세스의 파일 번호이며 전역 buffer/event ID로 사용할 수 없다.",
+      "runtime_testability": "클라이언트 합성 경로에서 input buffer ID와 제출 결과를 확인한다. 테스트의 force-client-composition은 해당 전용 AVD에서만 사용/복원한다.",
+      "remaining_gap": "GPU command별 실행·완료·읽어낸 픽셀 내용은 기록하지 않는다. HWC 직접 합성 경로는 별도다."
+    },
+    {
+      "step": 27,
+      "title": "HWUI SurfaceStats GPU/acquire 콜백",
+      "applicable_paths": [
+        "android_hwui_surface_stats"
+      ],
+      "source_anchors": [
+        {
+          "path": "frameworks/base/libs/hwui/renderthread/CanvasContext.cpp",
+          "anchor": "void CanvasContext::onSurfaceStatsAvailable(",
+          "line": 911,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [
+        "HWUI.surfaceStats"
+      ],
+      "logged_fields": {
+        "IN": [
+          "frame number",
+          "surfaceControlId via aux"
+        ],
+        "DATA": [
+          "buffer_acquire_ns",
+          "gpu_completed_known",
+          "gpu_completed_ns",
+          "completion=surface_stats_callback",
+          "frame_info_found",
+          "vsync_id/input_id when frameInfo found"
+        ],
+        "OUT": [
+          "result=frameInfo found"
+        ]
+      },
+      "correlation": "실제 보고된 acquire fence 시간과 frame/surface ID를 과거 FrameInfo에 연결한다.",
+      "limitations": "pending/invalid 신호는 known=0이다. frame 정보는 최근 4개 링에서 못 찾을 수 있으며, acquire/GPU 완료는 화면 표시 완료와 다르다.",
+      "runtime_testability": "콜백이 제공되는 렌더링에서 known flag와 실제 시간/FrameInfo 매칭을 검사한다.",
+      "remaining_gap": "콜백 미제공 또는 frameInfo 미발견 시 전체 입력→GPU 완료 시간을 확정할 수 없다. 추가 fence wait를 삽입하지 않는다."
+    },
+    {
+      "step": 28,
+      "title": "입력 지연 timeline 보고",
+      "applicable_paths": [
+        "valid_present_timeline"
+      ],
+      "source_anchors": [
+        {
+          "path": "frameworks/base/core/java/android/view/ViewRootImpl.java",
+          "anchor": "    final class InputMetricsListener",
+          "line": 10471,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        },
+        {
+          "path": "frameworks/base/core/java/android/view/InputEventReceiver.java",
+          "anchor": "    public final void reportTimeline(int inputEventId, long gpuCompletedTime, long presentTime)",
+          "line": 243,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [
+        "InputReceiver.reportTimeline"
+      ],
+      "logged_fields": {
+        "IN": [
+          "inputEventId",
+          "presentTime via aux"
+        ],
+        "DATA": [
+          "gpu_completed_ns",
+          "present_ns"
+        ],
+        "OUT": [
+          "report function return"
+        ]
+      },
+      "correlation": "유효한 input ID, 양수 present time, gpuCompletedTime < presentTime일 때만 기존 framework가 호출한다.",
+      "limitations": "현재 baseline emulator는 PresentFences=false라 이 경계가 관측되지 않았다. 단순 함수 계측으로 존재하지 않는 실제 시각을 만들어낼 수 없다.",
+      "runtime_testability": "해당 timeline을 실제 제공하는 환경에서만 값의 출처와 순서를 검사한다.",
+      "remaining_gap": "현재 에뮬레이터에서는 실제 표시 완료 시간을 요구하는 검증은 unsupported/unknown으로 남아야 한다."
+    },
+    {
+      "step": 29,
+      "title": "HWC present fence 관측",
+      "applicable_paths": [
+        "physical_display_present"
+      ],
+      "source_anchors": [
+        {
+          "path": "frameworks/native/services/surfaceflinger/SurfaceFlinger.cpp",
+          "anchor": "void SurfaceFlinger::onCompositionPresented(",
+          "line": 3138,
+          "source_kind": "aosp",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [
+        "SurfaceFlinger.presentFence"
+      ],
+      "logged_fields": {
+        "IN": [
+          "vsync",
+          "display ID via aux"
+        ],
+        "DATA": [
+          "display_id",
+          "present_fences_supported",
+          "present_fence_valid",
+          "present_fence_fd",
+          "present_time_known",
+          "present_time_ns",
+          "completion=observed_fence_state"
+        ],
+        "OUT": [
+          "result=fence valid",
+          "out_id=signal time only when known"
+        ]
+      },
+      "correlation": "지원·유효·실제 signaled 시각을 분리해 관측한다. unsupported/pending/invalid를 완료 시각으로 변환하지 않는다.",
+      "limitations": "한 시점의 비차단 관측이다. reliable fence가 나중에 신호를 보내도 이 행에서는 pending일 수 있다. 현재 baseline 환경은 PresentFences=false다.",
+      "runtime_testability": "미지원 환경에서 known=0이 유지되는지 확인한다. 실제 present 시각 검증은 지원 하드웨어/에뮬레이터 기능이 필요하다.",
+      "remaining_gap": "패널 광학 응답·픽셀 scanout·터치센서부터 photon까지의 실제 물리 지연은 이 계측만으로 측정하지 않는다."
+    },
+    {
+      "step": 30,
+      "title": "스크린샷·후조건으로 자동화 결과 검증",
+      "applicable_paths": [
+        "host_observation",
+        "task_postcondition"
+      ],
+      "source_anchors": [
+        {
+          "path": "scripts/test-gui-trace.py",
+          "anchor": "def screenshot(",
+          "line": 123,
+          "source_kind": "host",
+          "state": "source_verified"
+        },
+        {
+          "path": "scripts/test-gui-trace.py",
+          "anchor": "def counter(",
+          "line": 134,
+          "source_kind": "host",
+          "state": "source_verified"
+        },
+        {
+          "path": "scripts/gui-agent-feedback.py",
+          "anchor": "def analyze_action(",
+          "line": 52,
+          "source_kind": "host",
+          "state": "source_verified"
+        }
+      ],
+      "layer_ops": [],
+      "logged_fields": {
+        "host_contract": [
+          "before/after screenshot and XML hashes",
+          "window focus dump",
+          "expected_package receiver and XML candidate filter",
+          "explicit expected_text/content_desc stored in action",
+          "package-filtered snapshot postcondition",
+          "correlation_mode",
+          "correlation_ambiguous",
+          "semantic_tree_stable_two_samples",
+          "collector_error artifact for caught failures"
+        ],
+        "baseline_fixture": [
+          "counter=0→1→2",
+          "crash records",
+          "process identity stability"
+        ]
+      },
+      "correlation": "입력/처리/렌더링의 관측 증거와 사용자 작업의 명시적 후조건을 별도로 보고한다.",
+      "limitations": "스크린샷획득은관찰순간이미지이며특정입력만의단독원인을보장하지않는다. 화면/트리안정은네트워크·저장등모든background작업완료를보장하지않는다. expected_package는수신필터및XML후조건candidate필터에적용되고, 패키지가보인다는사실만으로목표성공을판정하지않는다. text와desc를동일노드조건으로요구할지, 비기본display입력과관찰display가일치하는지는검증대상이다.",
+      "runtime_testability": "성공·잘못된 대상·부정 후조건·무응답을 구분하고 unknown을 성공으로 분류하지 않는 테스트가 필요하다.",
+      "remaining_gap": "명시후조건이실제로특정결과요소를확인하는지검증해야한다. 현재같은앱의다른노드가각각text/desc조건을충족하는경우와입력display와기본display스냅샷이엇갈리는경우가추가리뷰대상이다. 앱별저장/결제/서버상태성공에는적절한앱별검증이필요하다."
+    }
+  ],
+  "remaining_gaps_summary_ko": [
+    "물리 터치 IC/펌웨어/커널 IRQ 및 디스플레이 광학 응답은 AOSP userspace 로그 범위 밖이다.",
+    "현재 에뮬레이터는 reliable present fence를 제공하지 않아 실제 표시 완료 시각을 확인할 수 없다.",
+    "Compose/WebView/Flutter/Canvas 가상 요소와 super를 우회한 custom View/InputConnection은 공통 base 계측만으로 모두 관측되지 않는다.",
+    "접근성 semantic tree 전체 변화·스크린샷의 의미·앱 도메인 성공은 별도 host snapshot/명시적 후조건으로 확인해야 한다.",
+    "에이전트 action_id는 native에서 전파되지 않는다. marker 구간/종류/좌표의 상관관계는 모호함을 보고해야 한다.",
+    "멀티터치 split 외의 모든 재합성 입력 계보, 모든 정책 결정·대기·드롭 사유를 완전히 추적하는 것은 아니다."
+  ],
+  "source_sha256": {
+    "scripts/gui-agent-feedback.py": "d37588a2263301c8d09a8c085b9c0d851d164f61da5e5059c62c8352bdd25afb",
+    "frameworks/native/services/inputflinger/dispatcher/InputDispatcher.cpp": "e7b5f901ce9c5103f28eaa36b14bb379a74b8ffd57a644da2498bdba8a2bfe0d",
+    "frameworks/native/services/inputflinger/reader/EventHub.cpp": "ea4ffe4ad4b38d85845cd7deebbb0f3d78fd2fff198172686bd7a1f7ddb0208d",
+    "scripts/test-gui-trace.py": "6c62edd84ce4b90720d4a4de250c672a0dd08a625798758f8df0681cb21bb24c",
+    "frameworks/native/services/inputflinger/reader/InputReader.cpp": "48b02b9844f6a4e5ac4a6b634c454af753a8d101ba303da8f612e520f550bde0",
+    "frameworks/base/core/java/android/view/ViewRootImpl.java": "3037e8d9dc28874146cf251f56594c7bb9803906a04dfc4a90c655965c554bf6",
+    "frameworks/base/core/java/android/view/InputEventReceiver.java": "a22e5861915e85ba02255996533db87b6df99425a722ad3536cce090812db5f9",
+    "frameworks/base/core/java/android/view/View.java": "290c8e36588f9689a9ddf8a89dbca964ba689890358bf64da8e6a6c58b9ddcb2",
+    "frameworks/base/core/java/android/view/inputmethod/BaseInputConnection.java": "fd308c9ac52800c6a265de599d54d205ceace863dd533e4c0bb9bbe03a981d27",
+    "frameworks/base/core/java/android/widget/TextView.java": "47ee182b35ac178b07bd67a619823fce507e70eb580124f6f0e710be5220460f",
+    "frameworks/base/services/core/java/com/android/server/wm/WindowManagerService.java": "3327854a70d5ad87ab572999af5398d50144245fe108e6248081f1a447fb8d13",
+    "frameworks/base/services/core/java/com/android/server/wm/RootWindowContainer.java": "c09d204bf824b5700b730c8764c1d4aaced539ebc20939a5c359e6fdeb717140",
+    "frameworks/base/libs/WindowManager/Shell/src/com/android/wm/shell/ShellTaskOrganizer.java": "1d77ec4a0bb70fdefdaa4f737f7c910fdbcfc1a7e85e9d03bdc86bb3df160b43",
+    "frameworks/base/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowView.java": "57fff1906a19320de7f0a04b514b91607a0870cb3a3c439beb8bc7ab5f990a38",
+    "frameworks/base/core/java/android/view/Choreographer.java": "888ab104e9814709612c2b09996720470de739aa32e71f43ecf78e16ac1e1c2a",
+    "frameworks/base/libs/hwui/renderthread/DrawFrameTask.cpp": "672ea9f3432fca137ae9a18f79f186d858a0aaf54c7dda30309a6f7640b67f3a",
+    "frameworks/base/libs/hwui/renderthread/CanvasContext.cpp": "0a4ff4843c4d1bd5e7e608ab1228a4a2544b60c60318777e016bbcc9ce32efd8",
+    "frameworks/base/libs/hwui/pipeline/skia/SkiaPipeline.cpp": "60e02e816549180c7643b22bf6bcc7c72a644026b43723e1de127282bf9e8304",
+    "frameworks/native/libs/gui/Surface.cpp": "c61a1efc8cf2343c378ae89b78ee032a73989ab7b0eb6230c3bf4ef9d854f5de",
+    "frameworks/native/libs/gui/BufferQueueProducer.cpp": "50b6068ccb0ea0cf04ce37dab0f5bc09ad2ee6f588a63aaaeba638a150ad684f",
+    "frameworks/native/libs/gui/BufferQueueConsumer.cpp": "c99d6df920eeb4caf374ed9c95f6659485264a2fb17f885b976dc02b60145710",
+    "frameworks/native/libs/gui/SurfaceComposerClient.cpp": "0515b45d7644c0136e6cd7b6207a73101816a84c7daa58d161a712b3c60ed9c1",
+    "frameworks/native/services/surfaceflinger/SurfaceFlinger.cpp": "e1d2eb9c8bc04649abab4a5bdd8f35d48aaa4f28ebf5f4e507d1e11fac6c75d9",
+    "frameworks/native/libs/renderengine/skia/SkiaRenderEngine.cpp": "6dfc6da023564ef253e6ae833d0e2642bca6112b65ccdc055634947ed6a57138",
+    "trace_probe/native/trace-marker.c": "048c87eeb271ba4a32ea168d021c6ba9459d4960c0b6a16b81871b403b3454be"
+  },
+  "host_collector_reviewed_utc": "2026-11-23T13:52:20.992116+00:00",
+  "collector_review_findings": [
+    {
+      "id": "C1",
+      "scope": "failure artifact",
+      "status": "resolved",
+      "detail": "Initial log property query is outside the try/except that writes collector_error.",
+      "resolution_ko": "최초 getprop도 try 내부로 옮겨 실패 JSON을 남기며, 조회 전 실패시 property 복원을 시도하지 않는다.",
+      "test_evidence": "tests/test_gui_agent_feedback.py"
+    },
+    {
+      "id": "C2",
+      "scope": "attribution",
+      "status": "resolved",
+      "detail": "Swipe/long_press currently have no expected candidate count; missing markers/zero candidates can still leave correlation_ambiguous false. Swipe skips coordinate-path matching.",
+      "resolution_ko": "모든 입력에서 마커와 후보가 필요하고 DOWN/UP쌍 및 swipe 시작/끝 좌표·범위를 확인한다.",
+      "test_evidence": "tests/test_gui_agent_feedback.py"
+    },
+    {
+      "id": "C3",
+      "scope": "render semantics",
+      "status": "resolved",
+      "detail": "input_related_frame_observed currently records HWUI drawFrame input metadata, including can_draw=0; it is a render attempt, not proof of successful buffer submission.",
+      "resolution_ko": "render_attempt_observed와 input_related_frame_observed를 분리. 실제 HWUI.render did_draw/did_swap/error와 OUT frame ID가 모두 필요하다.",
+      "test_evidence": "tests/test_gui_agent_feedback.py"
+    },
+    {
+      "id": "C4",
+      "scope": "UI postcondition",
+      "status": "resolved",
+      "detail": "Expected text and content-desc can currently be satisfied by different nodes in the expected package.",
+      "resolution_ko": "패키지가 일치하는 동일 노드에서 text와 content-desc를 함께 검사한다.",
+      "test_evidence": "tests/test_gui_agent_feedback.py"
+    },
+    {
+      "id": "C5",
+      "scope": "display binding",
+      "status": "resolved_with_explicit_limit",
+      "detail": "Non-default input displays are accepted, while screenshots/UI hierarchy/focus observation currently use the default display.",
+      "resolution_ko": "기본 화면 관찰임을 observation_display_id=0으로 명시하고, 다른 디스플레이 입력의 goal_postcondition은 null로 둔다.",
+      "test_evidence": "tests/test_gui_agent_feedback.py"
+    }
+  ],
+  "runtime_evidence_paths": [
+    "artifacts/gui-trace/report.json",
+    "artifacts/gui-trace/pipeline-report.json",
+    "artifacts/gui-trace/agent-feedback-report.json"
+  ]
+}

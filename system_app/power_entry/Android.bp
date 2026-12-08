@@ -1,0 +1,8 @@
+android_app {
+    name: "CausalityAgentPowerEntry",
+    srcs: ["src/**/*.java"],
+    sdk_version: "current",
+    certificate: "platform",
+    product_specific: true,
+    optimize: { enabled: false },
+}

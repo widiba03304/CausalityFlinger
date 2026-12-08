@@ -1,0 +1,20 @@
+{
+  "protocol_version": "1.0",
+  "context": {
+    "task_id": "task-001",
+    "session_id": "session-001",
+    "user_id": 0,
+    "display_id": 0,
+    "boot_id": "boot-001"
+  },
+  "stream_id": "stream-task-001",
+  "seq": "3",
+  "event_type": "ACTION_UPDATED",
+  "emitted_at": {
+    "clock_domain": "DEVICE_MONOTONIC",
+    "boot_id": "boot-001",
+    "ns": "2000000000"
+  },
+  "payload_ref": null,
+  "gap": null
+}

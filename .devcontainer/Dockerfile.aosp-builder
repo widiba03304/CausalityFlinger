@@ -1,0 +1,8 @@
+ARG BASE_IMAGE=causality-flinger-dev
+FROM ${BASE_IMAGE}
+ARG AOSP_UID=1024
+ARG AOSP_GID=1025
+RUN groupadd --gid "$AOSP_GID" aosp \
+    && useradd --uid "$AOSP_UID" --gid "$AOSP_GID" --create-home --shell /bin/bash aosp
+ENV HOME=/home/aosp USER=aosp LOGNAME=aosp LANG=C.UTF-8
+USER aosp

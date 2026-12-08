@@ -1,0 +1,29 @@
+{
+  "source_tag": "android-16.0.0_r4",
+  "build_id": "BP4A.251205.006",
+  "product": "aosp_arm64",
+  "release": "bp4a",
+  "variant": "userdebug",
+  "android_major": 16,
+  "target_arch": "arm64",
+  "route": "GSI using existing device kernel, vendor and firmware",
+  "flash_partitions": [
+    "system",
+    "vbmeta"
+  ],
+  "preserve_partitions": [
+    "bootloader",
+    "radio",
+    "boot",
+    "init_boot",
+    "vendor_boot",
+    "vendor",
+    "vendor_dlkm",
+    "dtbo",
+    "pvmfw"
+  ],
+  "source_path": "aosp/android-16.0.0_r4",
+  "trace_patches": "instrumentation/patches/android-16.0.0_r4",
+  "trace_probes": "instrumentation/probes-android16.json",
+  "compatibility_policy": "Require actual Android 16/ARM64 build properties, VINTF checks against device metadata, image/package inspection, and an exact pre-flash device/firmware recheck. Google GSI support does not validate this custom build."
+}

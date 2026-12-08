@@ -1,0 +1,15 @@
+<resources>
+    <string name="backend_cloud">Cloud · OpenRouter</string>
+    <string name="backend_local">On device · llama.cpp (OpenCL)</string>
+    <string name="local_model">On-device model</string>
+    <string name="local_scope">Uses this phone’s GPU through OpenCL. Reads button names and states without an API key or cloud upload. Screenshots are not supported.</string>
+    <string name="import_local_model">Import GGUF model</string>
+    <string name="remove_local_model">Remove model</string>
+    <string name="local_model_empty">No model imported</string>
+    <string name="local_importing">Importing model…</string>
+    <string name="local_import_failed">Could not import this model. Check the file and available storage.</string>
+    <string name="backend_litert">On device · Gemma 4 (LiteRT-LM)</string>
+    <string name="litert_scope">Gemma 4 with LiteRT-LM on this phone’s GPU. Reads button names and states locally without an API key.</string>
+    <string name="choose_litert_model">Choose installed Gemma model</string>
+    <string name="import_litert_model">Import Gemma 4 .litertlm</string>
+</resources>

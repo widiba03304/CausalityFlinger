@@ -1,0 +1,17 @@
+{
+  "AP3A.241005.015": {
+    "tag": "android-15.0.0_r2",
+    "url": "https://dl.google.com/dl/android/aosp/google_devices-husky-ap3a.241005.015-81d687f1.tgz",
+    "sha256": "c0585f48dcb93709e67c07be32ff0d7dd10a985a736509f959a54d6c24ca85c6"
+  },
+  "AP3A.241005.015.A2": {
+    "tag": "android-15.0.0_r3",
+    "url": "https://dl.google.com/dl/android/aosp/google_devices-husky-ap3a.241005.015.a2-d4a45ad5.tgz",
+    "sha256": "09263a6c82ebc8ce1a5fdb96e6eff6ef839c9594cf597ce7caa66229cb505097"
+  },
+  "BP1A.250505.005.B1": {
+    "tag": "android-15.0.0_r34",
+    "url": "https://dl.google.com/dl/android/aosp/google_devices-husky-bp1a.250505.005.b1-16295551.tgz",
+    "sha256": "182f38f7e984587bebf02296ea421cab326aee6c1e8d5968ba8813788560f6dd"
+  }
+}

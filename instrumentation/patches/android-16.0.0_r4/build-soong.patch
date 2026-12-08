@@ -1,0 +1,19 @@
+diff --git a/ci_tests/ci_test_package_zip.go b/ci_tests/ci_test_package_zip.go
+index 7cd03c6..0401b91 100644
+--- a/ci_tests/ci_test_package_zip.go
++++ b/ci_tests/ci_test_package_zip.go
+@@ -297,10 +297,12 @@ func extendBuilderCommand(ctx android.ModuleContext, m android.ModuleProxy, buil
+ 			continue
+ 		}
+ 
+-		f := strings.TrimPrefix(installedFile.String(), productOut+"/")
+-		if strings.HasPrefix(f, "out") {
++		// A host dependency can have an absolute OUT_DIR. Only package
++		// files installed beneath this device's product directory.
++		if !strings.HasPrefix(installedFile.String(), productOut+"/") {
+ 			continue
+ 		}
++		f := strings.TrimPrefix(installedFile.String(), productOut+"/")
+ 		if strings.HasPrefix(f, "system/") {
+ 			f = strings.Replace(f, "system/", "DATA/", 1)
+ 		}

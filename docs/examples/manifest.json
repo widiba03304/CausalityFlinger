@@ -1,0 +1,94 @@
+{
+  "notice": "Synthetic design examples, not records of implemented Android services or actual execution.",
+  "schema": "../schemas/interface-v1.schema.json",
+  "examples": [
+    {
+      "path": "task-request.json",
+      "definition": "TaskRequest"
+    },
+    {
+      "path": "task-receipt.json",
+      "definition": "TaskReceipt"
+    },
+    {
+      "path": "observation.json",
+      "definition": "Observation"
+    },
+    {
+      "path": "action-request.json",
+      "definition": "ActionRequest"
+    },
+    {
+      "path": "action-receipt.json",
+      "definition": "ActionReceipt"
+    },
+    {
+      "path": "action-result.json",
+      "definition": "ActionResult"
+    },
+    {
+      "path": "decision-request.json",
+      "definition": "DecisionRequest"
+    },
+    {
+      "path": "decision-response.json",
+      "definition": "DecisionResponse"
+    },
+    {
+      "path": "cloud-request.json",
+      "definition": "CloudDecisionRequest"
+    },
+    {
+      "path": "cloud-job.json",
+      "definition": "CloudJob"
+    },
+    {
+      "path": "backend-capabilities.json",
+      "definition": "BackendCapabilities"
+    },
+    {
+      "path": "error.json",
+      "definition": "Error"
+    },
+    {
+      "path": "event.json",
+      "definition": "Event"
+    },
+    {
+      "path": "session-request.json",
+      "definition": "SessionRequest"
+    },
+    {
+      "path": "session-receipt.json",
+      "definition": "SessionReceipt"
+    },
+    {
+      "path": "capture-request.json",
+      "definition": "CaptureRequest"
+    },
+    {
+      "path": "capture-result.json",
+      "definition": "CaptureParts"
+    },
+    {
+      "path": "task-snapshot.json",
+      "definition": "TaskSnapshot"
+    },
+    {
+      "path": "gateway-capabilities.json",
+      "definition": "GatewayCapabilities"
+    },
+    {
+      "path": "upload-request.json",
+      "definition": "ArtifactUploadRequest"
+    },
+    {
+      "path": "upload-receipt.json",
+      "definition": "ArtifactUploadReceipt"
+    },
+    {
+      "path": "cloud-cancel-request.json",
+      "definition": "CloudCancelRequest"
+    }
+  ]
+}

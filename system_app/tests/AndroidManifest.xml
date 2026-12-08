@@ -1,0 +1,17 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.causalityflinger.agent.tests" android:versionCode="36">
+    <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="35" />
+    <application android:label="Agent settings tests"><uses-library android:name="android.test.runner" /></application>
+    <instrumentation android:name="android.test.InstrumentationTestRunner"
+        android:targetPackage="com.causalityflinger.agent" />
+    <instrumentation android:name="com.causalityflinger.agent.CloudTapDemo"
+        android:targetPackage="com.causalityflinger.agent" />
+    <instrumentation android:name="com.causalityflinger.agent.AccessibilityAgentDemo"
+        android:targetPackage="com.causalityflinger.agent" />
+    <instrumentation android:name="com.causalityflinger.agent.PromptDemo" android:targetPackage="com.causalityflinger.agent" />
+    <instrumentation android:name="com.causalityflinger.agent.SettingsJourneyDemo" android:targetPackage="com.causalityflinger.agent" />
+    <instrumentation android:name="com.causalityflinger.agent.DemoCredentialConfig" android:targetPackage="com.causalityflinger.agent" />
+    <instrumentation android:name="com.causalityflinger.agent.LocalLlamaSmoke" android:targetPackage="com.causalityflinger.agent" />
+    <instrumentation android:name="com.causalityflinger.agent.LiteRtSmoke" android:targetPackage="com.causalityflinger.agent" />
+    <instrumentation android:name="com.causalityflinger.agent.LiteRtBenchmark" android:targetPackage="com.causalityflinger.agent" />
+    <instrumentation android:name="com.causalityflinger.agent.NavigationDiagnosis" android:targetPackage="com.causalityflinger.agent" />
+</manifest>

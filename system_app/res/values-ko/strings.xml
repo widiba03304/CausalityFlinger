@@ -1,0 +1,37 @@
+<resources>
+    <string name="app_name">에이전트 설정</string><string name="settings_title">에이전트 설정</string>
+    <string name="settings_intro">에이전트가 사용할 모델을 선택하세요.</string>
+    <string name="provider">서비스</string><string name="provider_name">OpenRouter</string>
+    <string name="api_key">API 키</string><string name="key_hint">OpenRouter API 키 붙여넣기</string>
+    <string name="key_saved_hint">저장된 키를 바꾸려면 새 키를 입력하세요</string>
+    <string name="key_absent">저장된 API 키 없음</string><string name="key_present">이 기기에 API 키가 저장되어 있습니다</string>
+    <string name="key_unreadable">저장된 키를 열지 못했습니다. 새 키를 저장하세요.</string>
+    <string name="key_privacy">Android Keystore로 암호화합니다. 저장 후에는 키를 다시 표시하지 않습니다.</string>
+    <string name="show_key">입력 중인 키 표시</string><string name="save_key">키 저장</string>
+    <string name="remove_key">키 삭제</string><string name="check_key">저장된 키 확인</string>
+    <string name="key_removed">이 기기에서 API 키를 삭제했습니다</string>
+    <string name="key_invalid">공백이나 줄바꿈 없이 올바른 API 키를 입력하세요.</string>
+    <string name="key_checking">저장된 키 확인 중…</string><string name="key_valid">OpenRouter에서 키를 확인했습니다</string>
+    <string name="storage_error">변경 사항을 저장하지 못했습니다. 다시 시도하세요.</string>
+    <string name="model">모델</string><string name="model_unset">선택한 모델 없음</string>
+    <string name="model_hint">최신 목록에서 검색하거나 모델 ID를 직접 입력하세요.</string>
+    <string name="choose_model">모델 선택</string><string name="catalog_search">모델 이름 또는 ID 검색</string>
+    <string name="vision_only">이미지 입력 지원</string><string name="refresh">새로고침</string>
+    <string name="catalog_loading">OpenRouter에서 모델 목록을 불러오는 중…</string>
+    <string name="catalog_count">모델 %1$d개</string>
+    <string name="cached_catalog">저장된 모델 목록입니다. 새로고침하면 다시 연결합니다.</string>
+    <string name="catalog_empty">일치하는 모델이 없습니다. 검색어나 이미지 필터를 바꾸세요.</string>
+    <string name="catalog_unavailable">목록을 불러오지 못했습니다. 다시 시도하거나 모델 ID를 직접 입력하세요.</string>
+    <string name="manual_model">모델 ID 직접 입력</string><string name="model_id_hint">provider/model-name</string>
+    <string name="use_model">이 모델 사용</string>
+    <string name="model_invalid">provider/model-name 형식의 모델 ID를 입력하세요.</string>
+    <string name="vision_yes">이미지 입력 지원</string><string name="vision_no">텍스트 입력 전용</string>
+    <string name="vision_unknown">지원 기능 미확인</string><string name="selected">선택됨</string>
+    <string name="context_tokens">컨텍스트 %1$s 토큰</string>
+    <string name="setup_note">전원 버튼을 두 번 눌러 지금 사용 중인 앱에서 에이전트에게 작업을 요청하세요.</string>
+    <string name="network_error">OpenRouter에 연결하지 못했습니다. 네트워크를 확인하고 다시 시도하세요.</string>
+    <string name="auth_error">OpenRouter에서 키를 거부했습니다. 키를 바꾼 뒤 다시 시도하세요.</string>
+    <string name="rate_error">요청이 너무 많습니다. 잠시 후 다시 시도하세요.</string>
+    <string name="provider_error">OpenRouter를 사용할 수 없습니다. 나중에 다시 시도하세요.</string>
+    <string name="response_error">OpenRouter 응답을 처리하지 못했습니다. 나중에 다시 시도하세요.</string>
+</resources>

@@ -1,0 +1,32 @@
+<resources>
+    <style name="PromptOverlayTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#BDCBFF</item>
+        <item name="android:textColorPrimary">#F4F5FC</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+    <style name="PromptTheme" parent="android:style/Theme.Material.Light.Dialog.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#426887</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowCloseOnTouchOutside">true</item>
+        <item name="android:windowMinWidthMajor">95%</item>
+        <item name="android:windowMinWidthMinor">95%</item>
+        <item name="android:windowSoftInputMode">adjustResize</item>
+    </style>
+    <style name="AgentTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">@color/primary</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:statusBarColor">@color/surface</item>
+        <item name="android:navigationBarColor">@color/surface</item>
+        <item name="android:windowBackground">@color/surface</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowSoftInputMode">adjustResize</item>
+    </style>
+    <style name="SectionLabel"><item name="android:textSize">14sp</item><item name="android:textColor">@color/primary</item><item name="android:fontFamily">sans-serif-medium</item></style>
+    <style name="Body"><item name="android:textSize">14sp</item><item name="android:textColor">@color/secondary_text</item></style>
+    <color name="surface">#F9FAF8</color><color name="primary">#255D4B</color>
+    <color name="secondary_text">#4E5F57</color><color name="divider">#D6DED9</color>
+</resources>

@@ -1,0 +1,6 @@
+runtime_resource_overlay {
+    name: "CausalityAgentPowerShortcut",
+    resource_dirs: ["res"],
+    certificate: "platform",
+    product_specific: true,
+}

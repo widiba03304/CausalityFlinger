@@ -1,0 +1,20 @@
+{
+  "name": "Flutter · Pixel 8 Pro",
+  "build": { "dockerfile": "Dockerfile", "context": ".." },
+  "runArgs": ["--device=/dev/kvm", "--shm-size=2g", "--device-cgroup-rule=c 189:* rmw"],
+  "remoteUser": "root",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/CausalityFlinger,type=bind",
+  "workspaceFolder": "/workspaces/CausalityFlinger",
+  "mounts": [
+    "source=/dev/bus/usb,target=/dev/bus/usb,type=bind",
+    "source=causality-flinger-gradle,target=/root/.gradle,type=volume",
+    "source=causality-flinger-avd,target=/root/.android/avd,type=volume"
+  ],
+  "postCreateCommand": "bash scripts/create-avd.sh && cd sample_app && flutter pub get",
+  "customizations": {
+    "vscode": {
+      "extensions": ["Dart-Code.dart-code", "Dart-Code.flutter"],
+      "settings": { "dart.flutterSdkPath": "/opt/flutter" }
+    }
+  }
+}

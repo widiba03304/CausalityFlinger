@@ -1,0 +1,42 @@
+diff --git a/src/com/android/settings/core/SettingsBaseActivity.java b/src/com/android/settings/core/SettingsBaseActivity.java
+index c9530ab..e57684b 100644
+--- a/src/com/android/settings/core/SettingsBaseActivity.java
++++ b/src/com/android/settings/core/SettingsBaseActivity.java
+@@ -73,6 +73,16 @@ public class SettingsBaseActivity extends FragmentActivity implements CategoryHa
+     protected AppBarLayout mAppBarLayout;
+     private Toolbar mToolbar;
+ 
++    // CausalityGUI: activity input boundary, return value is the handled result.
++    @Override
++    public boolean dispatchTouchEvent(android.view.MotionEvent event) {
++        try (android.util.CausalityGuiTrace.Scope cgTrace =
++                android.util.CausalityGuiTrace.begin("Settings", "dispatchTouch", "event_time_ms",
++                        event.getEventTime(), event.getActionMasked())) {
++            return cgTrace.result(super.dispatchTouchEvent(event));
++        }
++    }
++
+     @Override
+     public CategoryMixin getCategoryMixin() {
+         return mCategoryMixin;
+diff --git a/src/com/android/settings/homepage/SettingsHomepageActivity.java b/src/com/android/settings/homepage/SettingsHomepageActivity.java
+index 7a2f52a..4fa5b27 100644
+--- a/src/com/android/settings/homepage/SettingsHomepageActivity.java
++++ b/src/com/android/settings/homepage/SettingsHomepageActivity.java
+@@ -189,6 +189,16 @@ public class SettingsHomepageActivity extends FragmentActivity implements
+         return mCategoryMixin;
+     }
+ 
++    // CausalityGUI: activity input boundary, return value is the handled result.
++    @Override
++    public boolean dispatchTouchEvent(android.view.MotionEvent event) {
++        try (android.util.CausalityGuiTrace.Scope cgTrace =
++                android.util.CausalityGuiTrace.begin("Settings", "homeTouch", "event_time_ms",
++                        event.getEventTime(), event.getActionMasked())) {
++            return cgTrace.result(super.dispatchTouchEvent(event));
++        }
++    }
++
+     @Override
+     protected void onCreate(Bundle savedInstanceState) {
+         super.onCreate(savedInstanceState);

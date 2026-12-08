@@ -1,0 +1,96 @@
+{
+  "source_tag": "android-16.0.0_r4",
+  "repos": {
+    "frameworks/base": {
+      "base_commit": "45034f0663f960d9ee5fb0a101a4732b71f6e2f4",
+      "patch": "frameworks-base.patch",
+      "patch_sha256": "5b421d716bc2e4bc5f8492e2fa242890a0b0e91cfc8e98b7102dd30e4838b136",
+      "source_sha256": {
+        "core/java/android/util/CausalityGuiTrace.java": "e8d9f6c3a8915beacf908c145703d807e0a92f7b4ded64780d754d805aeb4691",
+        "core/java/android/view/Choreographer.java": "49381c5f5abc7840b32ecb7890dd10d5335a7b016e22ce8a8db7730eed1deebb",
+        "core/java/android/view/InputEventReceiver.java": "7ca4a500c94a8dfa5f0b822e7d461c8b994c6e06a8fcaf4db4ca16b50015e509",
+        "core/java/android/view/View.java": "9293386fb74e6b195e90616df3f65f43c5c1ed21a6bfe23c5ab6f01a27a840c9",
+        "core/java/android/view/ViewRootImpl.java": "4b8972953c5e25e0fb3b819d58176ef60e2472ac1947ced3c26505425bb2dd08",
+        "core/java/android/view/inputmethod/BaseInputConnection.java": "fd308c9ac52800c6a265de599d54d205ceace863dd533e4c0bb9bbe03a981d27",
+        "core/java/android/widget/TextView.java": "8cbff83133e78147eaa6d304dac9710b1defe07be9a1f048278454d0ae114e6a",
+        "core/jni/android_view_InputEventReceiver.cpp": "a27c49518178903d0646f6c532884784e6d745cd0df8505f60c911f0d8aa6349",
+        "libs/WindowManager/Shell/src/com/android/wm/shell/ShellTaskOrganizer.java": "271680c15fa5a960cedba55730f220c322ef36adb9b0f889b40b3ad6216c64c5",
+        "libs/hwui/pipeline/skia/SkiaPipeline.cpp": "4d296a8f54ee16deb64cf2c4d72611ae6f7932a8a90cfe51d192f1cd5df07167",
+        "libs/hwui/renderthread/CanvasContext.cpp": "041ece59a40bd558f3797fdd3e5e167b8e854315b008b36ed5e1daa423a28cd1",
+        "libs/hwui/renderthread/DrawFrameTask.cpp": "672ea9f3432fca137ae9a18f79f186d858a0aaf54c7dda30309a6f7640b67f3a",
+        "packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowView.java": "2789be653127f52aab8f54242957982267c05e891725cb4032ce69331d120f48",
+        "services/core/java/com/android/server/wm/RootWindowContainer.java": "42afcd11af811e39e63dd6a8642a3941d8e099321c6d316b53e4a6bfebfdcbd5",
+        "services/core/java/com/android/server/wm/WindowManagerService.java": "1599bc33e520efe76c1a1c4db3e292079d70e4f09e5c38cffe14a977833b2ba9"
+      }
+    },
+    "frameworks/native": {
+      "base_commit": "fcbde2bcff56ca1d7bec9cabf8bdca5e288bf103",
+      "patch": "frameworks-native.patch",
+      "patch_sha256": "c746d3300c541d491b9d48149f919ec08ba64acfd3e5828fbc5009b9a5fd929f",
+      "source_sha256": {
+        "libs/adbd_auth/adbd_auth.cpp": "b78410f85e3e726440e4bcb5df32a3128d4b963c2597c292a27b140fb0e72d6b",
+        "libs/gui/BufferQueueConsumer.cpp": "aa7b9593108231e31046f360368401cc33be3446e33808a30a37f4b6d0b4f53a",
+        "libs/gui/BufferQueueProducer.cpp": "edaed92f1b0af455fedf4d6e57e8d5036d267cc92a49219281b11520f41118db",
+        "libs/gui/Surface.cpp": "45bb8168fe3ed5fbd870fdfebca89591784173e9c15524ad514b2eeca0e46df1",
+        "libs/gui/SurfaceComposerClient.cpp": "2dae64594509ba1dc8de2303f3b40bd7b4d5dc030e8d92090457f46148e7a458",
+        "libs/renderengine/skia/SkiaRenderEngine.cpp": "7e43221aabab9eefb99413d975980b17924a9705e61fbda8a7671129c8b19b93",
+        "services/inputflinger/dispatcher/InputDispatcher.cpp": "0d9d3437e20a5516ae46a2fffb06af062756ecfa7d3cd62eb5e8cdf219d5d4bf",
+        "services/inputflinger/reader/InputReader.cpp": "4c70723ddeb969aeded0f39424f7f636213b4d64aad17edfa7e893d6ba1da071",
+        "services/surfaceflinger/SurfaceFlinger.cpp": "de0f1af2d17e1c665be01f37484eb56dd9e92be0215531b67904e438994e85ae"
+      }
+    },
+    "system/logging": {
+      "base_commit": "58dac317ea08b8f275ebd01ce864acab2de30b93",
+      "patch": "system-logging.patch",
+      "patch_sha256": "21035982591cf32c215ad110597f5895c25ab7d726842329f0245f2d98e6f324",
+      "source_sha256": {
+        "liblog/include/log/CausalityGuiTrace.h": "6a596bfc7dd6611c169a664d643af54e5f33a84713b29fe88dc5300523bdcb07",
+        "liblog/include_vndk/log/CausalityGuiTrace.h": "f155b755e918ab19a19e8af1ee446b643d5184417564f955d2c4d5be9491eadb"
+      }
+    },
+    "packages/apps/Launcher3": {
+      "base_commit": "bbd0e27be08cf2f957b62f5af95669b3203b92a0",
+      "patch": "launcher3.patch",
+      "patch_sha256": "31b1911d09bb843e6331f4c8685d60b96c2b96eea1611674a216381372ead11e",
+      "source_sha256": {
+        "src/com/android/launcher3/dragndrop/DragLayer.java": "8b1666e3c643c4e97402b52ea18ec3b7b35d853c2c491d2fb106d67aa182a950",
+        "src/com/android/launcher3/util/CausalityGuiTrace.java": "52afebb05a0deffc9d0e92fd15440fa58db40e85e5c205135f36c7446fcf8a63"
+      }
+    },
+    "packages/apps/Settings": {
+      "base_commit": "f6ec09afb00fb635e247687e032c39ed0c1ec21b",
+      "patch": "settings.patch",
+      "patch_sha256": "14dcf21c1250d5984d33a5882f1a9e18305dea03221a8a5365f11e1d1a2edb15",
+      "source_sha256": {
+        "src/com/android/settings/core/SettingsBaseActivity.java": "1361c8c80bdfe8b00c0d7572fd44aa7fb8e2ed5924950b32f8df66c88f48316c",
+        "src/com/android/settings/homepage/SettingsHomepageActivity.java": "2c220c72d45ce3707a5b605d45f1379fa56cee3dcc82d5ecf5d73366c14b0132"
+      }
+    },
+    "build/make": {
+      "base_commit": "b815dded1eafbf06191a6ae306956bb6ed6fb415",
+      "patch": "build-make.patch",
+      "patch_sha256": "57c7801fb6df7e72c42a0d31e664a37acbda4261788c60f287280c247425c81d",
+      "source_sha256": {
+        "target/product/aosp_arm64.mk": "bbfd9310162bab20c3f022dbbd7ced944b9855ed6755253a8c4a56cfd496a972",
+        "target/product/gsi/Android.bp": "709eb1fa29d61f0661186857b31780f4f837f59768df27a392b34bbfdd04e0e3"
+      }
+    },
+    "build/soong": {
+      "base_commit": "f389fa2a2a768a93bc99957e2288f3fbee032bff",
+      "patch": "build-soong.patch",
+      "patch_sha256": "b31286b21bfb313b488e3c14881dd8d3b56ea3a518a21b0b8f089473ee31f8ee",
+      "source_sha256": {
+        "ci_tests/ci_test_package_zip.go": "3988f5cf27c496d10dc5ce7a2c14c22fa3ad1e1a1ab23d32f06e62739c10e52e"
+      }
+    },
+    "system/sepolicy": {
+      "base_commit": "43e4494a5a78317819dcc2766a11927c12ef3dfd",
+      "patch": "system-sepolicy.patch",
+      "patch_sha256": "e60da7cc3f5f5dba49fde247d795112faf2aca5401e5128b0fd57f71ec881dad",
+      "source_sha256": {
+        "private/access_vectors": "a5dc767c577a32165c0f8d931e41e4ee11c806c466fe88a87f56ab508171f412",
+        "private/security_classes": "eb7576df4b9c3d95e22b0407d55c6cd91a5947debe2dcca002f25f2054541009"
+      }
+    }
+  }
+}

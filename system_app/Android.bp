@@ -1,0 +1,87 @@
+android_app {
+    name: "CausalityAgent",
+    srcs: ["src/**/*.java", "aidl/**/*.aidl"],
+    aidl: { local_include_dirs: ["aidl"] },
+    jni_libs: ["libcausality_litertlm"],
+    arch: { arm64: { jni_libs: ["libcausality_llama"] } },
+    static_libs: ["causality-bridge-api", "causality-litert-java", "causality-litert-gson",
+        "causality-litert-kotlin", "causality-litert-reflect", "causality-litert-coroutines",
+        "causality-litert-coroutines-android", "causality-litert-annotations"],
+    resource_dirs: ["res"],
+    sdk_version: "system_current",
+    certificate: "platform",
+    privileged: true,
+    system_ext_specific: true,
+    required: ["causality-agent-privapp-permissions", "CausalityInference"],
+    optimize: { enabled: false },
+}
+
+android_app {
+    name: "CausalityInference",
+    manifest: "inference/AndroidManifest.xml",
+    srcs: ["src/com/causalityflinger/agent/LiteRtService.java", "aidl/**/*.aidl"],
+    aidl: { local_include_dirs: ["aidl"] },
+    static_libs: ["causality-litert-java", "causality-litert-gson", "causality-litert-kotlin",
+        "causality-litert-reflect", "causality-litert-coroutines", "causality-litert-coroutines-android",
+        "causality-litert-annotations"],
+    jni_libs: ["libcausality_litertlm"],
+    sdk_version: "system_current",
+    certificate: "platform",
+    system_ext_specific: true,
+    optimize: { enabled: false },
+}
+
+// Official Maven artifacts, checksum verified/staged by prepare-litert-lm.py and sync-system-app.py.
+java_import { name: "causality-litert-java", jars: ["litert-prebuilt/classes.jar"], sdk_version: "current" }
+java_import { name: "causality-litert-gson", jars: ["litert-prebuilt/gson-2.14.0.jar"], sdk_version: "current" }
+java_import { name: "causality-litert-kotlin", jars: ["litert-prebuilt/kotlin-stdlib-2.4.0.jar"], sdk_version: "current" }
+java_import { name: "causality-litert-reflect", jars: ["litert-prebuilt/kotlin-reflect-2.4.0.jar"], sdk_version: "current" }
+java_import { name: "causality-litert-coroutines", jars: ["litert-prebuilt/kotlinx-coroutines-core-jvm-1.11.0.jar"], sdk_version: "current" }
+java_import { name: "causality-litert-coroutines-android", jars: ["litert-prebuilt/kotlinx-coroutines-android-1.11.0.jar"], sdk_version: "current" }
+java_import { name: "causality-litert-annotations", jars: ["litert-prebuilt/annotations-23.0.0.jar"], sdk_version: "current" }
+cc_prebuilt_library_shared {
+    name: "libcausality_litertlm",
+    stem: "liblitertlm_jni",
+    system_ext_specific: true,
+    enabled: false,
+    arch: {
+        arm64: { enabled: true, srcs: ["litert-prebuilt/jni/arm64-v8a/liblitertlm_jni.so"] },
+        x86_64: { enabled: true, srcs: ["litert-prebuilt/jni/x86_64/liblitertlm_jni.so"] },
+    },
+    sdk_version: "31",
+    stl: "none",
+    shared_libs: ["libandroid", "libz", "libGLESv2", "libGLESv3", "libEGL", "liblog", "libdl"],
+    strip: { none: true },
+}
+
+prebuilt_etc {
+    name: "causality-agent-privapp-permissions",
+    src: "permissions/privapp-permissions-com.causalityflinger.agent.xml",
+    filename: "privapp-permissions-com.causalityflinger.agent.xml",
+    sub_dir: "permissions",
+    system_ext_specific: true,
+}
+
+android_test {
+    name: "CausalityAgentTests",
+    srcs: ["tests/src/**/*.java"],
+    manifest: "tests/AndroidManifest.xml",
+    instrumentation_for: "CausalityAgent",
+    sdk_version: "system_current",
+    certificate: "platform",
+    libs: ["android.test.runner.stubs", "android.test.base.stubs"],
+    test_suites: ["device-tests"],
+}
+
+// Built from the pinned upstream revision with scripts/build-local-llama.sh.
+// Native output is staged here by sync-system-app.py before an ARM64 AOSP build.
+cc_prebuilt_library_shared {
+    name: "libcausality_llama",
+    system_ext_specific: true,
+    enabled: false,
+    arch: { arm64: { enabled: true, srcs: ["native-prebuilt/arm64-v8a/libcausality_llama.so"] } },
+    sdk_version: "31",
+    stl: "none",
+    shared_libs: ["libandroid", "liblog", "libdl"],
+    strip: { none: true },
+}

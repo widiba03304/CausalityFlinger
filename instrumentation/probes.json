@@ -1,0 +1,315 @@
+[
+  {
+    "path": "frameworks/native/services/inputflinger/reader/InputReader.cpp",
+    "layer": "InputReader",
+    "operation": "readBatch"
+  },
+  {
+    "path": "frameworks/native/services/inputflinger/reader/InputReader.cpp",
+    "layer": "InputReader",
+    "operation": "notifyMotion"
+  },
+  {
+    "path": "frameworks/native/services/inputflinger/reader/InputReader.cpp",
+    "layer": "InputReader",
+    "operation": "notifyKey"
+  },
+  {
+    "path": "frameworks/native/services/inputflinger/dispatcher/InputDispatcher.cpp",
+    "function": "void InputDispatcher::notifyMotion(const NotifyMotionArgs& args)",
+    "layer": "InputDispatcher",
+    "operation": "notifyMotion"
+  },
+  {
+    "path": "frameworks/native/services/inputflinger/dispatcher/InputDispatcher.cpp",
+    "function": "void InputDispatcher::notifyKey(const NotifyKeyArgs& args)",
+    "layer": "InputDispatcher",
+    "operation": "notifyKey"
+  },
+  {
+    "path": "frameworks/native/services/inputflinger/dispatcher/InputDispatcher.cpp",
+    "function": "void InputDispatcher::doDispatchCycleFinishedCommand(",
+    "layer": "InputDispatcher",
+    "operation": "ack"
+  },
+  {
+    "path": "frameworks/native/libs/gui/Surface.cpp",
+    "function": "int Surface::queueBuffer(android_native_buffer_t* buffer, int fenceFd)",
+    "layer": "Surface",
+    "operation": "queueBuffer"
+  },
+  {
+    "path": "frameworks/native/libs/gui/BufferQueueProducer.cpp",
+    "function": "status_t BufferQueueProducer::queueBuffer(",
+    "layer": "BufferQueue",
+    "operation": "queue"
+  },
+  {
+    "path": "frameworks/native/libs/gui/BufferQueueConsumer.cpp",
+    "function": "status_t BufferQueueConsumer::acquireBuffer(",
+    "layer": "BufferQueue",
+    "operation": "acquire"
+  },
+  {
+    "path": "frameworks/native/libs/gui/SurfaceComposerClient.cpp",
+    "function": "status_t SurfaceComposerClient::Transaction::apply(bool synchronous, bool oneWay)",
+    "layer": "SurfaceControl",
+    "operation": "apply"
+  },
+  {
+    "path": "frameworks/native/libs/gui/SurfaceComposerClient.cpp",
+    "function": "SurfaceComposerClient::Transaction& SurfaceComposerClient::Transaction::setBuffer(\n",
+    "layer": "SurfaceControl",
+    "operation": "setBuffer"
+  },
+  {
+    "path": "frameworks/native/services/surfaceflinger/SurfaceFlinger.cpp",
+    "function": "status_t SurfaceFlinger::setTransactionState(",
+    "layer": "SurfaceFlinger",
+    "operation": "transaction"
+  },
+  {
+    "path": "frameworks/native/services/surfaceflinger/SurfaceFlinger.cpp",
+    "function": "bool SurfaceFlinger::commit(",
+    "layer": "SurfaceFlinger",
+    "operation": "commit"
+  },
+  {
+    "path": "frameworks/native/services/surfaceflinger/SurfaceFlinger.cpp",
+    "function": "CompositeResultsPerDisplay SurfaceFlinger::composite(",
+    "layer": "SurfaceFlinger",
+    "operation": "composite"
+  },
+  {
+    "path": "frameworks/native/libs/renderengine/skia/SkiaRenderEngine.cpp",
+    "function": "void SkiaRenderEngine::drawLayersInternal(",
+    "layer": "RenderEngine",
+    "operation": "submitLayers"
+  },
+  {
+    "path": "frameworks/base/libs/hwui/renderthread/DrawFrameTask.cpp",
+    "function": "int DrawFrameTask::drawFrame()",
+    "layer": "HWUI",
+    "operation": "syncAndDraw"
+  },
+  {
+    "path": "frameworks/base/libs/hwui/renderthread/DrawFrameTask.cpp",
+    "function": "void DrawFrameTask::run()",
+    "layer": "HWUI",
+    "operation": "drawFrame"
+  },
+  {
+    "path": "frameworks/base/libs/hwui/renderthread/CanvasContext.cpp",
+    "function": "void CanvasContext::draw(bool solelyTextureViewUpdates)",
+    "layer": "HWUI",
+    "operation": "render"
+  },
+  {
+    "path": "frameworks/base/core/java/android/view/ViewRootImpl.java",
+    "function": "    void enqueueInputEvent(InputEvent event,\n",
+    "layer": "ViewRoot",
+    "operation": "enqueueInput"
+  },
+  {
+    "path": "frameworks/base/core/java/android/view/ViewRootImpl.java",
+    "function": "    private void deliverInputEvent(QueuedInputEvent q)",
+    "layer": "ViewRoot",
+    "operation": "deliverInput"
+  },
+  {
+    "path": "frameworks/base/core/java/android/view/ViewRootImpl.java",
+    "function": "    private void finishInputEvent(QueuedInputEvent q)",
+    "layer": "ViewRoot",
+    "operation": "finishInput"
+  },
+  {
+    "path": "frameworks/base/core/java/android/view/ViewRootImpl.java",
+    "function": "    void doTraversal()",
+    "layer": "ViewRoot",
+    "operation": "traversal"
+  },
+  {
+    "path": "frameworks/base/core/java/android/view/Choreographer.java",
+    "function": "    void doFrame(long frameTimeNanos, int frame,",
+    "layer": "Choreographer",
+    "operation": "doFrame"
+  },
+  {
+    "path": "frameworks/base/core/java/android/view/InputEventReceiver.java",
+    "function": "    public final void finishInputEvent(InputEvent event, boolean handled)",
+    "layer": "InputReceiver",
+    "operation": "finishInput"
+  },
+  {
+    "path": "frameworks/base/core/java/android/view/InputEventReceiver.java",
+    "function": "    public final void reportTimeline(int inputEventId, long gpuCompletedTime, long presentTime)",
+    "layer": "InputReceiver",
+    "operation": "reportTimeline"
+  },
+  {
+    "path": "frameworks/base/services/core/java/com/android/server/wm/RootWindowContainer.java",
+    "function": "    private void applySurfaceChangesTransaction()",
+    "layer": "WindowManager",
+    "operation": "surfacePlacement"
+  },
+  {
+    "path": "frameworks/base/libs/WindowManager/Shell/src/com/android/wm/shell/ShellTaskOrganizer.java",
+    "function": "    public void onTaskAppeared(RunningTaskInfo taskInfo, SurfaceControl leash)",
+    "layer": "WMShell",
+    "operation": "taskAppeared"
+  },
+  {
+    "path": "frameworks/base/libs/WindowManager/Shell/src/com/android/wm/shell/ShellTaskOrganizer.java",
+    "function": "    public void onTaskInfoChanged(RunningTaskInfo taskInfo)",
+    "layer": "WMShell",
+    "operation": "taskChanged"
+  },
+  {
+    "path": "frameworks/base/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowView.java",
+    "function": "    public boolean dispatchTouchEvent(MotionEvent ev)",
+    "layer": "SystemUI",
+    "operation": "dispatchTouch"
+  },
+  {
+    "path": "frameworks/base/packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowView.java",
+    "function": "    protected void dispatchDraw(Canvas canvas)",
+    "layer": "SystemUI",
+    "operation": "draw"
+  },
+  {
+    "path": "packages/apps/Launcher3/src/com/android/launcher3/dragndrop/DragLayer.java",
+    "function": "    public boolean dispatchTouchEvent(MotionEvent ev)",
+    "layer": "Launcher",
+    "operation": "dispatchTouch"
+  },
+  {
+    "path": "packages/apps/Launcher3/src/com/android/launcher3/dragndrop/DragLayer.java",
+    "function": "    protected void dispatchDraw(Canvas canvas)",
+    "layer": "Launcher",
+    "operation": "draw"
+  },
+  {
+    "path": "packages/apps/Settings/src/com/android/settings/core/SettingsBaseActivity.java",
+    "layer": "Settings",
+    "operation": "dispatchTouch"
+  },
+  {
+    "path": "packages/apps/Settings/src/com/android/settings/homepage/SettingsHomepageActivity.java",
+    "layer": "Settings",
+    "operation": "homeTouch"
+  },
+  {
+    "path": "frameworks/base/libs/hwui/pipeline/skia/SkiaPipeline.cpp",
+    "function": "void SkiaPipeline::renderFrame(const LayerUpdateQueue& layers, const SkRect& clip,",
+    "layer": "Skia",
+    "operation": "renderFrame"
+  },
+  {
+    "path": "frameworks/base/core/java/android/view/InputEventReceiver.java",
+    "function": "    private void dispatchInputEvent(int seq, InputEvent event)",
+    "layer": "InputReceiver",
+    "operation": "dispatchInput"
+  },
+  {
+    "path": "frameworks/base/services/core/java/com/android/server/wm/WindowManagerService.java",
+    "function": "    private int relayoutWindowInner(Session session, IWindow client, LayoutParams attrs,",
+    "layer": "WindowManager",
+    "operation": "relayout"
+  },
+  {
+    "path": "frameworks/native/services/inputflinger/dispatcher/InputDispatcher.cpp",
+    "layer": "InputDispatcher",
+    "operation": "publish"
+  },
+  {
+    "path": "frameworks/base/core/java/android/view/inputmethod/BaseInputConnection.java",
+    "function": "    public boolean commitText(CharSequence text, int newCursorPosition)",
+    "layer": "InputConnection",
+    "operation": "commitText"
+  },
+  {
+    "path": "frameworks/base/core/java/android/view/inputmethod/BaseInputConnection.java",
+    "function": "    public boolean setComposingText(CharSequence text, int newCursorPosition)",
+    "layer": "InputConnection",
+    "operation": "setComposingText"
+  },
+  {
+    "path": "frameworks/base/core/java/android/view/inputmethod/BaseInputConnection.java",
+    "function": "    public boolean finishComposingText()",
+    "layer": "InputConnection",
+    "operation": "finishComposingText"
+  },
+  {
+    "path": "frameworks/base/core/java/android/view/inputmethod/BaseInputConnection.java",
+    "function": "    public boolean deleteSurroundingText(int beforeLength, int afterLength)",
+    "layer": "InputConnection",
+    "operation": "deleteSurroundingText"
+  },
+  {
+    "path": "frameworks/base/core/java/android/view/inputmethod/BaseInputConnection.java",
+    "function": "    public boolean deleteSurroundingTextInCodePoints(int beforeLength, int afterLength)",
+    "layer": "InputConnection",
+    "operation": "deleteSurroundingTextInCodePoints"
+  },
+  {
+    "path": "frameworks/base/core/java/android/widget/TextView.java",
+    "function": "    void sendOnTextChanged(CharSequence text, int start, int before, int after)",
+    "layer": "TextView",
+    "operation": "textChanged"
+  },
+  {
+    "path": "frameworks/native/services/inputflinger/dispatcher/InputDispatcher.cpp",
+    "layer": "InputDispatcher",
+    "operation": "inject"
+  },
+  {
+    "path": "frameworks/native/services/inputflinger/dispatcher/InputDispatcher.cpp",
+    "layer": "InputDispatcher",
+    "operation": "drop"
+  },
+  {
+    "path": "frameworks/native/services/inputflinger/dispatcher/InputDispatcher.cpp",
+    "layer": "InputDispatcher",
+    "operation": "focusChanged"
+  },
+  {
+    "path": "frameworks/native/services/inputflinger/dispatcher/InputDispatcher.cpp",
+    "layer": "InputDispatcher",
+    "operation": "splitMotion"
+  },
+  {
+    "path": "frameworks/base/core/java/android/view/View.java",
+    "layer": "View",
+    "operation": "dispatchTouch"
+  },
+  {
+    "path": "frameworks/base/core/java/android/view/View.java",
+    "layer": "View",
+    "operation": "performClick"
+  },
+  {
+    "path": "frameworks/base/core/java/android/view/View.java",
+    "layer": "View",
+    "operation": "performLongClick"
+  },
+  {
+    "path": "frameworks/base/core/java/android/view/ViewRootImpl.java",
+    "layer": "ViewRoot",
+    "operation": "windowFocus"
+  },
+  {
+    "path": "frameworks/base/libs/hwui/renderthread/CanvasContext.cpp",
+    "layer": "HWUI",
+    "operation": "surfaceStats"
+  },
+  {
+    "path": "frameworks/native/services/surfaceflinger/SurfaceFlinger.cpp",
+    "layer": "SurfaceFlinger",
+    "operation": "latch"
+  },
+  {
+    "path": "frameworks/native/services/surfaceflinger/SurfaceFlinger.cpp",
+    "layer": "SurfaceFlinger",
+    "operation": "presentFence"
+  }
+]

@@ -1,0 +1,11 @@
+<resources>
+    <style name="AgentTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item><item name="android:colorAccent">@color/primary</item>
+        <item name="android:windowLightStatusBar">false</item><item name="android:windowLightNavigationBar">false</item>
+        <item name="android:statusBarColor">@color/surface</item><item name="android:navigationBarColor">@color/surface</item>
+        <item name="android:windowBackground">@color/surface</item><item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowSoftInputMode">adjustResize</item>
+    </style>
+    <color name="surface">#141B17</color><color name="primary">#A0D1B8</color>
+    <color name="secondary_text">#BFCBC4</color><color name="divider">#3F4B44</color>
+</resources>

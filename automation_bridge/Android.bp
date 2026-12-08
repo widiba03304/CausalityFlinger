@@ -1,0 +1,28 @@
+java_library {
+    name: "causality-bridge-api",
+    srcs: ["api/**/*.aidl"],
+    aidl: { local_include_dirs: ["api"] },
+    sdk_version: "current",
+    min_sdk_version: "31",
+}
+android_app {
+    name: "CausalityAutomationBridge",
+    srcs: ["src/**/*.java"],
+    resource_dirs: ["res"],
+    static_libs: ["causality-bridge-api"],
+    platform_apis: true,
+    certificate: "platform",
+    privileged: true,
+    system_ext_specific: true,
+    optimize: { enabled: false },
+}
+android_test {
+    name: "CausalityAutomationBridgeTests",
+    srcs: ["tests/src/**/*.java"],
+    manifest: "tests/AndroidManifest.xml",
+    instrumentation_for: "CausalityAutomationBridge",
+    platform_apis: true,
+    certificate: "platform",
+    libs: ["android.test.runner.stubs", "android.test.base.stubs"],
+    test_suites: ["device-tests"],
+}

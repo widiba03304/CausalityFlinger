@@ -1,0 +1,15 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.causalityflinger.inference" android:versionCode="1" android:versionName="0.1">
+    <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="35" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <permission android:name="com.causalityflinger.permission.LOCAL_INFERENCE" android:protectionLevel="signature" />
+    <uses-permission android:name="com.causalityflinger.permission.LOCAL_INFERENCE" />
+    <queries><package android:name="com.causalityflinger.agent" /></queries>
+    <application android:label="Local inference" android:allowBackup="false" android:extractNativeLibs="true">
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
+        <uses-native-library android:name="libvndksupport.so" android:required="false" />
+        <service android:name="com.causalityflinger.agent.LiteRtService" android:exported="true" android:permission="com.causalityflinger.permission.LOCAL_INFERENCE" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Keep the user-selected on-device language model ready across assistant requests" />
+        </service>
+    </application>
+</manifest>

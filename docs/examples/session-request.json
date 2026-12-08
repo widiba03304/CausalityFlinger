@@ -1,0 +1,21 @@
+{
+  "protocol_version": "1.0",
+  "request_id": "request-session-001",
+  "context": {
+    "task_id": "task-001",
+    "session_id": "session-001",
+    "user_id": 0,
+    "display_id": 0,
+    "boot_id": "boot-001"
+  },
+  "timeout_ms": 10000,
+  "allowed_packages": [
+    "com.example.guitraceprobe"
+  ],
+  "allowed_action_types": [
+    "BACK",
+    "CLICK_ELEMENT"
+  ],
+  "policy_hash": "804ed8ca9d997f24e6b4b613ad65fac25c3ce3996765a9517ba7d4c096576104",
+  "task_remaining_ms": 290000
+}

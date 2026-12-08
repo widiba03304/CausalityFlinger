@@ -1,0 +1,14 @@
+{
+  "androidworld_commit": "55ddaf5edc6f6c25673aed343907d5b9dca66f84",
+  "container": "causality-androidworld",
+  "avd": "AndroidWorldAvd",
+  "api": 33,
+  "system_image": "system-images;android-33;google_apis;x86_64",
+  "console_port": 5554,
+  "grpc_port": 8554,
+  "dataset_cache": "/var/tmp/causalityflinger-benchmarks-1024/androidcontrol",
+  "docker_image": "sha256:f144230d0183ec980b9fae677f8d64fa3acf60809c8e6b204393cf862f97f77c",
+  "python": "3.11.14",
+  "uv": "0.9.8",
+  "system_image_revision": 17
+}

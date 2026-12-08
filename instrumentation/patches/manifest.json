@@ -1,0 +1,68 @@
+{
+  "source_tag": "android-15.0.0_r1",
+  "repos": {
+    "frameworks/base": {
+      "base_commit": "4e43ad12e1b211f15152e9c5b16b0fe88e6b93f3",
+      "patch": "frameworks-base.patch",
+      "patch_sha256": "9433545745439501dd323f3812ed0a17670807bf48465b3e7153b50dd8fe8c7a",
+      "source_sha256": {
+        "core/java/android/util/CausalityGuiTrace.java": "e8d9f6c3a8915beacf908c145703d807e0a92f7b4ded64780d754d805aeb4691",
+        "core/java/android/view/Choreographer.java": "888ab104e9814709612c2b09996720470de739aa32e71f43ecf78e16ac1e1c2a",
+        "core/java/android/view/InputEventReceiver.java": "a22e5861915e85ba02255996533db87b6df99425a722ad3536cce090812db5f9",
+        "core/java/android/view/View.java": "290c8e36588f9689a9ddf8a89dbca964ba689890358bf64da8e6a6c58b9ddcb2",
+        "core/java/android/view/ViewRootImpl.java": "3037e8d9dc28874146cf251f56594c7bb9803906a04dfc4a90c655965c554bf6",
+        "core/java/android/view/inputmethod/BaseInputConnection.java": "fd308c9ac52800c6a265de599d54d205ceace863dd533e4c0bb9bbe03a981d27",
+        "core/java/android/widget/TextView.java": "47ee182b35ac178b07bd67a619823fce507e70eb580124f6f0e710be5220460f",
+        "libs/WindowManager/Shell/src/com/android/wm/shell/ShellTaskOrganizer.java": "1d77ec4a0bb70fdefdaa4f737f7c910fdbcfc1a7e85e9d03bdc86bb3df160b43",
+        "libs/hwui/pipeline/skia/SkiaPipeline.cpp": "60e02e816549180c7643b22bf6bcc7c72a644026b43723e1de127282bf9e8304",
+        "libs/hwui/renderthread/CanvasContext.cpp": "0a4ff4843c4d1bd5e7e608ab1228a4a2544b60c60318777e016bbcc9ce32efd8",
+        "libs/hwui/renderthread/DrawFrameTask.cpp": "672ea9f3432fca137ae9a18f79f186d858a0aaf54c7dda30309a6f7640b67f3a",
+        "packages/SystemUI/src/com/android/systemui/shade/NotificationShadeWindowView.java": "57fff1906a19320de7f0a04b514b91607a0870cb3a3c439beb8bc7ab5f990a38",
+        "services/core/java/com/android/server/wm/RootWindowContainer.java": "c09d204bf824b5700b730c8764c1d4aaced539ebc20939a5c359e6fdeb717140",
+        "services/core/java/com/android/server/wm/WindowManagerService.java": "3327854a70d5ad87ab572999af5398d50144245fe108e6248081f1a447fb8d13"
+      }
+    },
+    "frameworks/native": {
+      "base_commit": "f7274fca5e36082674740bc6c976f73c4578d009",
+      "patch": "frameworks-native.patch",
+      "patch_sha256": "40799fc42156df9cfb7e0a7a8aa9744755a346660fcc170c05ac6433964826e7",
+      "source_sha256": {
+        "libs/gui/BufferQueueConsumer.cpp": "c99d6df920eeb4caf374ed9c95f6659485264a2fb17f885b976dc02b60145710",
+        "libs/gui/BufferQueueProducer.cpp": "50b6068ccb0ea0cf04ce37dab0f5bc09ad2ee6f588a63aaaeba638a150ad684f",
+        "libs/gui/Surface.cpp": "c61a1efc8cf2343c378ae89b78ee032a73989ab7b0eb6230c3bf4ef9d854f5de",
+        "libs/gui/SurfaceComposerClient.cpp": "0515b45d7644c0136e6cd7b6207a73101816a84c7daa58d161a712b3c60ed9c1",
+        "libs/renderengine/skia/SkiaRenderEngine.cpp": "6dfc6da023564ef253e6ae833d0e2642bca6112b65ccdc055634947ed6a57138",
+        "services/inputflinger/dispatcher/InputDispatcher.cpp": "e7b5f901ce9c5103f28eaa36b14bb379a74b8ffd57a644da2498bdba8a2bfe0d",
+        "services/inputflinger/reader/InputReader.cpp": "48b02b9844f6a4e5ac4a6b634c454af753a8d101ba303da8f612e520f550bde0",
+        "services/surfaceflinger/SurfaceFlinger.cpp": "e1d2eb9c8bc04649abab4a5bdd8f35d48aaa4f28ebf5f4e507d1e11fac6c75d9"
+      }
+    },
+    "system/logging": {
+      "base_commit": "54d3fa266d2123c0b076c646fae60d049311052a",
+      "patch": "system-logging.patch",
+      "patch_sha256": "de009dda9e65912ab3df200f3ce0f842ba5072ef0b6b010e461ed18f986a55c2",
+      "source_sha256": {
+        "liblog/include/log/CausalityGuiTrace.h": "6a596bfc7dd6611c169a664d643af54e5f33a84713b29fe88dc5300523bdcb07",
+        "liblog/include_vndk/log/CausalityGuiTrace.h": "f155b755e918ab19a19e8af1ee446b643d5184417564f955d2c4d5be9491eadb"
+      }
+    },
+    "packages/apps/Launcher3": {
+      "base_commit": "904a97c67d6810f00ff3d896cdd85e3bd8429b08",
+      "patch": "launcher3.patch",
+      "patch_sha256": "bfdbb962a5e7e0426c22cc2cb07971e9f41d6bf0bea01409dcc35e97d7fe882b",
+      "source_sha256": {
+        "src/com/android/launcher3/dragndrop/DragLayer.java": "372ddb63bd758595f7810d789fe33ab7ee542ed4197fadac2cba29cbfa3c96d1",
+        "src/com/android/launcher3/util/CausalityGuiTrace.java": "52afebb05a0deffc9d0e92fd15440fa58db40e85e5c205135f36c7446fcf8a63"
+      }
+    },
+    "packages/apps/Settings": {
+      "base_commit": "94ea022aa18e3633d6714bc74b8ac1702dbd6006",
+      "patch": "settings.patch",
+      "patch_sha256": "5a571489767e9c6ccf2a114c5fafd909e8814ecfbcc87612d8efe944fc620c76",
+      "source_sha256": {
+        "src/com/android/settings/core/SettingsBaseActivity.java": "418171570b319caf8546acfcbe0c34473f47621135ca52037f36116d9e7884e5",
+        "src/com/android/settings/homepage/SettingsHomepageActivity.java": "d4235eff6f734bd1c03f767a900a9af756c82d6837d0f9d6527d648f84cc2539"
+      }
+    }
+  }
+}

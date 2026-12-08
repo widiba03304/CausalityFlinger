@@ -1,89 +1,89 @@
-# Bridge 0.2 접근성 관측과 요소 클릭
+# Bridge 0.2 accessibility observation and element click
 
-현재 구현 계약이다. v1 전체 명세와 구분하며 기존 좌표/키 API에 관측 API와 요소 클릭을 추가했다.
-접근성 연결은 Bridge APK의 `BridgeAccessibilityService`, 수집·관측 레지스트리·입력 실행은 `AutomationBridgeService`가 담당한다.
-두 서비스는 같은 `:bridge` 프로세스에 있다. 네트워크와 모델 호출은 Agent APK에서 수행한다.
+This is the contract for the current implementation. It is distinct from the full v1 specification. An observation API and element click were added to the existing coordinate and key API.
+The accessibility connection is handled by `BridgeAccessibilityService` in the Bridge APK. Collection, the observation registry, and input execution are handled by `AutomationBridgeService`.
+Both services run in the same `:bridge` process. Network and model calls are performed by the Agent APK.
 
-## 서비스 연결과 권한
+## Service connection and permissions
 
-- OS가 `BIND_ACCESSIBILITY_SERVICE`로 접근성 서비스를 바인딩한다. `canRetrieveWindowContent`, view ID 보고와 interactive window 조회를 선언한다.
-- 일반 배치에서는 사용자가 접근성 서비스 설정에서 활성화해야 한다. platform 서명만으로 자동 연결됐다고 가정하지 않는다.
-- 개발 AVD에서는 [연결 도구](../../scripts/enable-bridge-accessibility.py)를 사용한다. 기존 활성 서비스 목록을 보존하며 이 Bridge 항목만 추가/재연결한다.
-- 외부 관측·입력 호출은 기존 AUTOMATE_UI signature 권한, 실제 Agent/Bridge UID, 동일 사용자·기본 화면·허용 패키지·세션 검사를 거친다.
-- LLM이나 일반 앱에 AccessibilityNodeInfo 또는 서비스 Binder를 넘기지 않는다. 모델은 허용된 관측의 데이터와 요소 ID만 받는다.
+- The OS binds the accessibility service with `BIND_ACCESSIBILITY_SERVICE`. The service declares `canRetrieveWindowContent`, view-ID reporting, and interactive-window queries.
+- In a normal deployment the user must enable the accessibility service in Settings. Platform signature alone is not assumed to have connected it automatically.
+- On a development AVD, use the [connection tool](../../scripts/enable-bridge-accessibility.py). It preserves the existing list of enabled services and only adds or reconnects this Bridge entry.
+- External observation and input calls go through the existing AUTOMATE_UI signature permission, the real Agent or Bridge UID, and checks for the same user, the default display, the allowed package, and the session.
+- An AccessibilityNodeInfo or the service Binder is not handed to an LLM or to an ordinary app. The model receives only the data and element IDs of an allowed observation.
 
-`getProtocolInfo()`는 protocolVersion=0.2, supportsUiTree=true, accessibilityConnected를 반환한다.
-기능 구현 여부와 현재 서비스 연결 여부를 구분한다. TYPE_TEXT·PINCH·별도 SCROLL/DRAG/DOUBLE_TAP action은 여전히 지원하지 않는다.
+`getProtocolInfo()` returns protocolVersion=0.2, supportsUiTree=true, and accessibilityConnected.
+Whether a feature is implemented is distinct from whether the service is currently connected. TYPE_TEXT, PINCH, and separate SCROLL, DRAG, and DOUBLE_TAP actions are still unsupported.
 
-## 관측 API
+## Observation API
 
-`IAutomationBridge.observe(ObservationRequest, IObservationListener)`를 기존 AIDL 메서드 뒤에 추가했다.
-성공은 onObservation(UiObservation), 실패는 onFailed(BridgeError)다. Binder/UI 스레드에서 캡처·트리 순회를 실행하지 않는다.
+`IAutomationBridge.observe(ObservationRequest, IObservationListener)` was added after the existing AIDL methods.
+Success is onObservation(UiObservation). Failure is onFailed(BridgeError). Capture and tree traversal do not run on the Binder or UI thread.
 
-| 요청 필드 | 의미 |
+| Request field | Meaning |
 | --- | --- |
-| requestId / sessionId / observationId | 유효한 요청 ID, 호출자 소유 세션, 새 관측 ID |
-| maxNodes | 1~128, 기본 128 |
-| timeoutMs | 큐 대기·수집·PNG 생성 포함 1~10000ms |
+| requestId / sessionId / observationId | A valid request ID, a caller-owned session, and a new observation ID |
+| maxNodes | 1 to 128, default 128 |
+| timeoutMs | 1 to 10000 ms, including queue wait, collection, and PNG generation |
 
-UiObservation은 다음을 반환한다.
+UiObservation returns the following.
 
-| 필드 | 의미 |
+| Field | Meaning |
 | --- | --- |
-| foreground | 패키지·UID·task·사용자·boot·display·실제 logical 크기·회전 |
-| windowId | 실제 활성 접근성 창. 같은 Activity의 Dialog도 별도 창이면 구분 |
-| elements | 현재 활성 창에서 관측한 노드 배열과 부모 관계 |
-| png / overlayExcluded | 커서와 ripple을 제외한 PNG의 read-only FD. 수신자가 사용 후 닫음 |
-| captureStart/EndMonotonicNs | 관측 구간. 실제 패널 표시 완료 시각이 아님 |
-| expiresAtElapsedMs | 관측 lease 만료. 30초 또는 세션 만료 중 먼저 도달한 시각 |
-| consistency | 현재는 전후 앱/task/geometry·창·관측한 접근성 revision이 일치한 경우 COHERENT만 성공 |
-| truncated / visitedNodes | 노드/문자열 축약 여부와 순회한 노드 수 |
+| foreground | Package, UID, task, user, boot, display, the real logical size, and rotation |
+| windowId | The real active accessibility window. A Dialog of the same Activity is distinguished when it is a separate window |
+| elements | The node array observed in the current active window, and parent relationships |
+| png / overlayExcluded | A read-only FD for a PNG that excludes the cursor and ripples. The receiver closes it after use |
+| captureStart/EndMonotonicNs | The observation interval. This is not the time when the real panel finished being presented |
+| expiresAtElapsedMs | Observation-lease expiry. Whichever comes first of 30 seconds or session expiry |
+| consistency | Currently, success is COHERENT only when the before-and-after app, task, and geometry, the window, and the observed accessibility revision match |
+| truncated / visitedNodes | Whether nodes or strings were truncated, and how many nodes were visited |
 
-각 UiElement에는 opaque elementId, parentId, packageName, className, text, contentDescription, resourceId,
-화면 bounds(left/top/right/bottom), visible/enabled/clickable/longClickable/editable/scrollable/selected/checked/password,
-정규화한 접근성 actions가 있다. resourceId는 없거나 반복될 수 있으며 요소 ID의 대체물이 아니다.
-현재 순회는 최대 512개 노드를 방문하고, 보이는 허용 앱 노드를 최대 128개 반환한다.
-문자열은 각 128자로 제한하고 password 노드의 text/description은 비운다.
-원시 UI 내용 전체를 시스템 로그에 복제하지 않는다.
+Each UiElement has an opaque elementId, parentId, packageName, className, text, contentDescription, resourceId,
+screen bounds (left/top/right/bottom), visible/enabled/clickable/longClickable/editable/scrollable/selected/checked/password,
+and normalized accessibility actions. A resourceId may be absent or repeated, and it is not a substitute for the element ID.
+The current traversal visits at most 512 nodes and returns at most 128 visible nodes from the allowed app.
+Each string is limited to 128 characters, and text and description of a password node are cleared.
+The full raw UI contents are not copied into the system log.
 
-bounds는 display logical px이고 PNG는 같은 display 크기다. 모델용 이미지 축소는 Agent가 수행한다.
-모델은 좌표를 반환하지 않으므로 축소 이미지의 점을 실행 좌표로 해석하지 않는다.
-현재 최대 4개의 관측을 Bridge 메모리에 유지한다. 만료·퇴출·서비스 연결 변경·Bridge 실행기 재생성 뒤에는 다시 관측해야 한다.
-COHERENT는 확인한 관측 구간의 일치 조건이며 앱·렌더러·디스플레이 전체의 원자적 스냅샷을 보장하지 않는다.
+Bounds are display logical pixels, and the PNG is the same display size. The Agent performs any image downscale for the model.
+The model does not return coordinates, so a point on a downscaled image is not interpreted as an execution coordinate.
+The Bridge currently keeps at most four observations in memory. After expiry, eviction, a service-connection change, or recreation of the Bridge runner, the client must observe again.
+COHERENT means the checked observation interval met the consistency conditions. It does not guarantee an atomic snapshot of the whole app, renderer, and display.
 
-## 요소 클릭
+## Element click
 
-ActionRequest.type=`CLICK_ELEMENT`, observationId와 elementId를 지정한다.
-expectedPackage/expectedTaskId/화면 geometry 등 기존 검증 필드도 필요하다. durationMs는 TAP과 같은 1~250ms다.
-**요청의 x/y/x2/y2는 사용하지 않는다.** 모델 응답에는 이 필드를 허용하지 않는다.
+ActionRequest.type is `CLICK_ELEMENT`, and observationId and elementId are set.
+Existing validation fields such as expectedPackage, expectedTaskId, and screen geometry are also required. durationMs is 1 to 250 ms, the same as TAP.
+**x, y, x2, and y2 on the request are not used.** Those fields are not allowed in a model response.
 
-1. 관측의 소유자·세션·lease·연결된 접근성 서비스와 현재 앱/task/boot/화면을 확인한다.
-2. 현재 활성 windowId를 확인하고 저장한 노드를 refresh한다.
-3. source node ID·창·class/resource/text/description/bounds·관련 상태/action의 fingerprint가 일치해야 한다.
-4. 보이고 활성화되어 있고 CLICK action을 지원해야 한다. 중심점이 현재 창 안에 있는지, 더 높은 접근성 창에 덮였는지 확인한다. 자체 커서/ripple 창은 제외한다.
-5. 요소 영역 중심을 기기에서 계산해 기존 커서 이동·목적지 대기를 수행한다.
-6. 실제 DOWN 직전에 같은 요소를 다시 검증한다. 바뀌면 입력하지 않는다.
-7. 기존 UID 대상 MotionEvent DOWN/UP과 원장·ActionVisualizer를 사용한다. AccessibilityNodeInfo.performAction을 직접 호출하는 방식은 아니다.
+1. Check the observation's owner, session, and lease, the connected accessibility service, and the current app, task, boot, and screen.
+2. Check the current active windowId and refresh the stored node.
+3. The fingerprint of source node ID, window, class, resource, text, description, bounds, and the relevant state and actions must match.
+4. The node must be visible, enabled, and support the CLICK action. Check that the center point is inside the current window and is not covered by a higher accessibility window. The agent's own cursor and ripple windows are excluded.
+5. The device computes the center of the element bounds and runs the existing cursor move and destination wait.
+6. The same element is validated again immediately before the real DOWN. If it changed, no input is injected.
+7. The existing UID-targeted MotionEvent DOWN/UP, the ledger, and ActionVisualizer are used. This is not a direct call to AccessibilityNodeInfo.performAction.
 
-입력 DOWN이 접수되면 해당 세션의 기존 요소 관측들을 무효화한다. 다음 행동은 새 관측을 사용해야 한다.
-같은 action ID 재요청은 관측 재사용 없이 기존 원장 결과를 반환한다. 좌표/키의 기존 payload hash는 변경하지 않았다.
-ActionResult에 observationId/elementId/elementResolved/resolvedX/resolvedY를 추가했고, 완료 결과 조회에도 보존한다.
-COMPLETED는 입력 시퀀스 접수다. 결과 화면의 변화와 목표 달성은 새 관측으로 따로 확인한다.
+Once input DOWN is accepted, existing element observations for that session are invalidated. The next action must use a new observation.
+A repeat request with the same action ID returns the existing ledger result without reusing the observation. The existing payload hash for coordinate and key actions was not changed.
+observationId, elementId, elementResolved, resolvedX, and resolvedY were added to ActionResult, and they are also kept when a completed result is queried.
+COMPLETED means the input sequence was accepted. A change on the result screen and goal achievement are checked separately with a new observation.
 
-| 오류 | 의미 |
+| Error | Meaning |
 | --- | --- |
-| ACCESSIBILITY_UNAVAILABLE | 서비스 비연결 또는 활성 트리를 읽을 수 없음 |
-| STALE_OBSERVATION | 없는/소비된/만료/퇴출된 관측, 다른 소유 세션, 창·앱·화면·연결 변경 |
-| STALE_ELEMENT | 관측에 없는 ID, refresh 실패, fingerprint 변화 또는 중심점 가림 |
-| INVALID_ARGUMENT | 잘못된 한도/ID/유지 시간 또는 클릭할 수 없는 노드 |
-| TARGET_CHANGED / PERMISSION_DENIED | 기존 대상 UID/패키지 정책과 일치하지 않음 |
-| UNAVAILABLE | 예를 들어 새 표시 Surface가 아직 준비되지 않아 깨끗한 캡처를 만들 수 없음 |
+| ACCESSIBILITY_UNAVAILABLE | The service is not connected, or the active tree cannot be read |
+| STALE_OBSERVATION | A missing, consumed, expired, or evicted observation, a different owning session, or a window, app, screen, or connection change |
+| STALE_ELEMENT | An ID that is not in the observation, a refresh failure, a fingerprint change, or an occluded center point |
+| INVALID_ARGUMENT | An invalid limit, ID, or hold duration, or a node that cannot be clicked |
+| TARGET_CHANGED / PERMISSION_DENIED | Does not match the existing target UID or package policy |
+| UNAVAILABLE | For example, a new display Surface is not ready yet, so a clean capture cannot be produced |
 
-관측 실패는 제한적으로 재시도할 수 있다. 입력을 다시 보내는 이유로 삼지 않는다.
-텍스트를 그린 Canvas·게임 등이 가상 접근성 노드를 제공하지 않으면 내부 버튼 의미는 수집할 수 없다.
-Compose/WebView도 해당 앱이 노출한 접근성 정보 범위만 제공한다. 가려짐 검사와 bounds는 모든 앱의 픽셀 단위 hit-test를 증명하지 않는다.
+Observation failure may be retried within limits. It is not a reason to send the input again.
+If a Canvas, a game, or similar content that draws text does not provide virtual accessibility nodes, the meaning of internal buttons cannot be collected.
+Compose and WebView provide only the accessibility information that the app exposes. Occlusion checks and bounds do not prove a pixel-level hit test for every app.
 
-구현: [접근성 서비스](../../automation_bridge/src/com/causalityflinger/bridge/BridgeAccessibilityService.java),
-[관측 레지스트리](../../automation_bridge/src/com/causalityflinger/bridge/ElementRegistry.java),
-[서비스 API](../../automation_bridge/src/com/causalityflinger/bridge/AutomationBridgeService.java).
-검증·모델 연결은 [운영 가이드](../guides/accessibility-agent.md)를 따른다.
+Implementation: [accessibility service](../../automation_bridge/src/com/causalityflinger/bridge/BridgeAccessibilityService.java),
+[observation registry](../../automation_bridge/src/com/causalityflinger/bridge/ElementRegistry.java),
+[service API](../../automation_bridge/src/com/causalityflinger/bridge/AutomationBridgeService.java).
+Validation and the model connection follow the [operations guide](../guides/accessibility-agent.md).

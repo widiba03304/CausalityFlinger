@@ -1,33 +1,32 @@
-# ScreenSpot — SeeClick 논문에서 제안한 GUI grounding benchmark
+# ScreenSpot — GUI Grounding Benchmark Proposed in the SeeClick Paper
 
-- 원문: [논문 본문](https://arxiv.org/html/2401.10935v2)
-- 읽은 판본: SeeClick, arXiv:2401.10935v2 (2024-02-23)
-- 분류: 정적 grounding · mobile/desktop/web
-- 정리일: 2026-12-06
+- Source: [paper](https://arxiv.org/html/2401.10935v2)
+- Version read: SeeClick, arXiv:2401.10935v2 (2024-02-23)
+- Category: static grounding · mobile, desktop, and web
+- Compiled: 2026-12-06
 
 ## Summary
 
-자연어로 지정한 UI 요소의 화면 위치를 찾는 benchmark다. 독립 논문이 아니라 SeeClick 논문의 §4에서 제안되었다. 화면에서 목표 요소를 찾는 능력을 여러 단계의 계획·실행 능력과 분리해 평가한다.
+A benchmark that finds, on the screen, the location of a UI element specified in natural language. It is not an independent paper; it was proposed in Section 4 of the SeeClick paper. It evaluates the ability to find a target element on a screen separately from the ability to plan and execute over several steps.
 
 ## Motivation
 
-기존 GUI 평가에는 플랫폼별 구조화 데이터 의존과 오래된 Android 화면 편중이 있다. screenshot만으로 동작하는 agent를 비교하려면 최신 여러 플랫폼과 비텍스트 요소를 포함한 별도 grounding 검사가 필요하다.
+Existing GUI evaluation depends on structured data that differs by platform, and it is skewed toward older Android screens. Comparing agents that operate from a screenshot alone requires a separate grounding test that covers recent platforms and elements that are not text.
 
 ## Problem
 
-입력 screenshot과 지시에 대응하는 클릭 좌표를 예측한다. 모델 좌표가 사람이 지정한 정답 요소 bounding box 안에 들어오면 맞힌 것으로 평가한다.
+The model predicts the click coordinates that correspond to an input screenshot and an instruction. A prediction counts as correct when the model's coordinates fall inside the bounding box of the answer element specified by a person.
 
 ## Challenges
 
-텍스트가 없는 아이콘·widget은 의미를 추론해야 하며, 같은 모양도 문맥에 따라 기능이 다르다. 플랫폼 변화와 작은 요소의 위치 정밀도가 어렵고, 자연 이미지에서의 grounding 능력이 GUI에 그대로 이전되지 않는다.
+An icon or widget with no text requires the meaning to be inferred, and the same shape can have a different function depending on context. A change of platform, and precise localization of a small element, are difficult, and grounding ability on natural images does not transfer to a GUI unchanged.
 
 ## Solutions
 
-600개 이상의 screenshot에 1,200개 이상의 지시·정답 영역을 붙인다. Android·iOS, Windows·macOS, web을 포함하고, text와 icon/widget을 따로 분류한다. 사람이 흔한 앱과 조작을 선택하고 기존 학습 자료와의 중복을 줄이는 방식으로 수집한다.
+More than 1,200 instructions and answer regions are attached to more than 600 screenshots. The set includes Android and iOS, Windows and macOS, and the web, and it classifies text separately from icons and widgets. People select common apps and common operations, and collection is done so as to reduce overlap with existing training material.
 
 ## Evaluation
 
-§4–5.1, Table 1 기준 SeeClick의 전체 click accuracy는 **53.4%**, CogAgent는 47.4%, GPT-4V는 16.2%다. SeeClick 모바일 부분의 text는 78.0%, icon/widget은 52.0%다. 전체 평균은 Android 전용 성능이 아니며, task success·앱 조작·복구를 평가하지 않는다. 이후 ScreenSpot-v2나 Pro 결과와 버전을 구분한다.
+Against Sections 4–5.1 and Table 1, SeeClick's overall click accuracy is **53.4%**, CogAgent's is 47.4%, and GPT-4V's is 16.2%. In the mobile portion of SeeClick, text is 78.0% and icons and widgets are 52.0%. The overall average is not Android-only performance, and the benchmark does not evaluate task success, app operation, or recovery. Later ScreenSpot-v2 and ScreenSpot-Pro results are kept distinct by version.
 
-프로젝트 연결: 동일 planner가 고른 요소를 픽셀로 찾는 과정과 접근성 ID로 찾는 과정을 비교할 때 적합하다. 전체 목표 성공은 AndroidWorld 같은 실행 평가를 별도로 사용한다.
-
+Project connection: a suitable setting for comparing a process that finds, in pixels, the element chosen by the same planner with a process that finds it by an accessibility ID. Success on the overall goal uses a separate execution evaluation, such as AndroidWorld.

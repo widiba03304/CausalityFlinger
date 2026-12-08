@@ -1,120 +1,120 @@
 # Gemma 4 E2B IT · LiteRT-LM
 
-사용자가 지정한 **Gemma 4 E2B IT**를 Google AI Edge Gallery와 같은 공식 Android 런타임으로 실행한다.
-기존 llama.cpp/Mali 커스텀 accelerator는 보존하며 설정에서 별도로 선택할 수 있다.
+The user-specified **Gemma 4 E2B IT** runs on the same official Android runtime as Google AI Edge Gallery.
+The existing llama.cpp/Mali custom accelerator is preserved and can be selected separately in settings.
 
-## 모델과 런타임
+## Model and runtime
 
-| 항목 | 고정값 |
+| Item | Pinned value |
 | --- | --- |
-| 모델 | `litert-community/gemma-4-E2B-it-litert-lm` |
+| Model | `litert-community/gemma-4-E2B-it-litert-lm` |
 | revision | `7fa1d78473894f7e736a21d920c3aa80f950c0db` |
-| 파일 | `gemma-4-E2B-it.litertlm`, 2,583,085,056 bytes |
+| File | `gemma-4-E2B-it.litertlm`, 2,583,085,056 bytes |
 | SHA-256 | `ab7838cdfc8f77e54d8ca45eadceb20452d9f01e4bfade03e5dce27911b27e42` |
 | Android SDK | `com.google.ai.edge.litertlm:litertlm-android:0.18.1` |
-| 추론 설정 | GPU, context 2048, compact output 최대 48 tokens, greedy, thinking/MTP/생성 문법 제약 끔 |
-| 입력 | Accessibility 텍스트·버튼/스크롤 영역 별칭·선택 상태·방향·실행 이력 |
+| Inference settings | GPU, context 2048, compact output up to 48 tokens, greedy, thinking/MTP/generation grammar constraints off |
+| Input | Accessibility text, button and scroll-region aliases, selection state, direction, and execution history |
 
-Gallery `model_allowlists/1_0_23.json`의 Gemma 4 E2B 항목과 업데이트 revision을 참고했다.
-구버전 `model_allowlist.json`은 Gemma 3n 목록이므로 현재 모델 선택 근거로 쓰지 않았다.
-모델은 이미지/음성도 지원하지만 **현재 프로젝트의 로컬 어댑터는 텍스트 전용**이다.
-NPU/AICore/GMS 의존성은 없다. 다른 기기의 공식 성능 수치를 Pixel 8 Pro 실측으로 간주하지 않는다.
+The Gemma 4 E2B entry in Gallery `model_allowlists/1_0_23.json` and its update revision were used as reference.
+The older `model_allowlist.json` is a Gemma 3n list, so it was not used as the basis for selecting the current model.
+The model also supports image and audio, but **the project’s current local adapter is text only**.
+There is no NPU, AICore, or GMS dependency. Official performance numbers from other devices are not treated as Pixel 8 Pro measurements.
 
-## 컴포넌트와 권한
+## Components and permissions
 
-`PromptExecutionService → LocalDecisionBackend(liteRt=true) → ILocalLlama → LiteRtService → 공식 Engine/Conversation`
+`PromptExecutionService → LocalDecisionBackend(liteRt=true) → ILocalLlama → LiteRtService → official Engine/Conversation`
 
-`ILocalLlama` 이름은 기존 Binder 전송을 재사용한 것이다. LiteRT 서비스는 llama.cpp JNI를 호출하지 않는다.
-요청 FD는 JSON `system/user/grammar/schema/regex/runtime_options`, 모델 FD는 읽기 전용이다.
-현재 기본 LiteRT 응답은 `["CLICK","t1"]` / `["DONE"]` / `["STOP"]`이다. 생성 문법 초기화는 생략하며,
-파서는 응답 길이·타입·명령과 현재 관측의 대상 별칭을 검증한 뒤 공통 결정으로 변환한다.
-구조나 허용된 대상·방향 검증에 실패하면 같은 관측·deadline에서 regex 제약을 켜서 한 번만 재시도한다. [스크롤 검색·검증](scroll-search.md)을 참고한다.
-이전 verbose+regex 경로는 비교 계측에서 보존한다. [성능 실측·품질 제한](litert-performance.md)을 참고한다.
+The name `ILocalLlama` reuses the existing Binder transport. The LiteRT service does not call llama.cpp JNI.
+The request FD is JSON `system/user/grammar/schema/regex/runtime_options`; the model FD is read-only.
+The current default LiteRT response is `["CLICK","t1"]`, `["DONE"]`, or `["STOP"]`. Generation-grammar initialization is skipped,
+and the parser checks response length, type, command, and the target alias in the current observation, then converts the result into the shared decision.
+If structure or allowed target and direction checks fail, regex constraints are turned on for one retry on the same observation and deadline. See [scroll search and validation](scroll-search.md).
+The previous verbose+regex path is preserved for comparison instrumentation. See [performance measurements and quality limits](litert-performance.md).
 
-공식 Android Engine API는 모델 파일 경로를 받는다. AOSP isolated UID는 전달받은 FD를 읽을 수 있어도
-앱 데이터 파일을 경로로 다시 여는 것이 금지되어 있다. 이 제약을 우회하거나 SELinux를 완화하지 않고,
-**화면 없는 `com.causalityflinger.inference` 별도 앱 UID**로 공식 런타임을 실행한다.
-이 앱의 manifest에는 INTERNET/AUTOMATE_UI 권한과 launcher activity가 없다.
-exported 서비스는 signature 권한과 Agent UID 확인을 모두 요구한다. Agent 앱과 shared UID를 사용하지 않는다.
+The official Android Engine API takes a model file path. An AOSP isolated UID can read a received FD, but
+reopening an app-data file by path is forbidden. That constraint is not bypassed and SELinux is not relaxed;
+the official runtime runs under **a separate headless app UID, `com.causalityflinger.inference`**.
+This app’s manifest has no INTERNET or AUTOMATE_UI permission and no launcher activity.
+The exported service requires both a signature permission and an Agent UID check. It does not share a UID with the Agent app.
 
-모델은 첫 로딩 때 추론 앱 no-backup 경로에 복사해 SHA-256을 다시 확인하고 원자적으로 선택한다.
-Agent와 추론 앱에 모델 사본이 하나씩 있으므로 기기 저장 공간은 모델에 약 5.2 GB가 필요하다.
-GPU 컴파일 캐시는 추론 앱 no-backup/runtime-cache의 runtime-version/model-hash 전용 디렉터리에 보관한다. APK 업데이트 시 삭제되는 code-cache를 사용하지 않는다.
-현재는 서비스가 시작될 때 GPU Engine을 준비하고 **여러 태스크에 걸쳐 메모리에 유지**한다.
-첫 사용자 요청에서도 준비된 Engine을 사용하며, 태스크 종료·Binder 연결 해제로 모델을 내리지 않는다.
-각 판단의 Conversation은 닫고 다음 판단에는 새로 만든다. 원시 prompt/응답/이유는 일반 로그에 넣지 않는다.
-부팅·설정·모델 가져오기 시 시작 조건, 읽기 전용 provider, 권한과 실측은 [모델 상주 가이드](resident-model.md)에 있다.
-Agent 설정에서 모델을 제거해도 추론 앱의 검증된 모델 사본/컴파일 캐시는 남는다. 완전 삭제는 추론 앱 데이터 삭제로 한다.
+On first load, the model is copied to the inference app’s no-backup path, the SHA-256 is checked again, and the copy is selected atomically.
+Because the Agent and the inference app each hold one model copy, device storage needs about 5.2 GB for the model.
+The GPU compile cache is kept in a runtime-version and model-hash directory under the inference app’s no-backup/runtime-cache. The code-cache, which is deleted on APK update, is not used.
+The GPU Engine is prepared when the service starts and **kept in memory across tasks**.
+The first user request also uses the prepared Engine; the model is not unloaded when a task ends or the Binder connection drops.
+Each decision’s Conversation is closed, and the next decision creates a new one. Raw prompts, responses, and reasons are not placed in ordinary logs.
+Startup conditions at boot, settings, and model import, the read-only provider, permissions, and measurements are in the [resident-model guide](resident-model.md).
+Removing the model in Agent settings leaves the inference app’s verified model copy and compile cache. Complete deletion is done by clearing the inference app’s data.
 
-취소는 `Conversation.cancelProcess()`로 전달한다. 초기화 등 네이티브 작업이 종료되지 않으면 5초 뒤
-추론 앱 자신의 프로세스를 종료한다. Agent는 취소/기한 뒤의 결과로 입력을 실행하지 않는다.
-cloud/CPU 자동 fallback은 없다. 기존 Bridge의 세션·앱·화면·관측 유효성 검사는 유지한다.
+Cancellation is delivered with `Conversation.cancelProcess()`. If a native operation such as initialization does not finish, the inference app
+terminates its own process after 5 seconds. The Agent does not execute input from a result that arrives after cancellation or the deadline.
+There is no automatic cloud or CPU fallback. The existing Bridge checks of session, app, screen, and observation validity remain.
 
-## 빌드·설치·검증
+## Build, installation, and validation
 
-의존성과 모델 주소/해시는 [`config/litert-lm.json`](../../config/litert-lm.json)에 고정한다.
-Kotlin 2.4 메타데이터와 Java 21 클래스에 맞춰 보존된 AOSP JDK 21, 고정 R8 9.5.34를 사용한다.
-다운로드·AOSP·llama.cpp 빌드 캐시를 삭제하지 않는다.
+Dependencies and the model address and hash are pinned in [`config/litert-lm.json`](../../config/litert-lm.json).
+The preserved AOSP JDK 21 and pinned R8 9.5.34 are used to match Kotlin 2.4 metadata and Java 21 classes.
+Download, AOSP, and llama.cpp build caches are not deleted.
 
 ```bash
 python3 scripts/prepare-litert-lm.py
 bash scripts/build-agent-sdk.sh
-# 다운로드한 pinned .litertlm이 downloads/models/에 있어야 한다.
+# The downloaded pinned .litertlm must be in downloads/models/.
 python3 scripts/install-litert-gemma4-pixel.py
 python3 scripts/test-litert-gemma4-pixel.py --install-apks
 python3 scripts/pixel-prompt-demo.py --litert
 ```
 
-설정의 `온디바이스 · Gemma 4 E2B IT`를 선택한다. 가져오기는 pinned 모델만 허용한다.
-실제 추론 테스트는 정답 버튼 선택, 이미 체크된 목표의 DONE, Engine 재사용, 서로 다른 UID,
-INTERNET/AUTOMATE_UI 미부여, 취소를 확인한다. 테스트 자체는 클릭을 주입하지 않는다.
-프롬프트 데모는 실제 modal 입력부터 Bridge 클릭·최종 설정 관측까지 검증하고 원본 영상을 저장한다.
+In settings, select `On-device · Gemma 4 E2B IT`. Import allows only the pinned model.
+The real inference test confirms correct-button selection, DONE for an already-checked goal, Engine reuse, distinct UIDs,
+INTERNET and AUTOMATE_UI not granted, and cancellation. The test itself does not inject clicks.
+The prompt demo validates from real modal input through Bridge clicks and the final settings observation, and saves the original video.
 
-실측 산출물은 `artifacts/litert-gemma4/`에 기록한다. GPU 설정 값만으로 OpenCL 실행을 단정하지 않고
-런타임의 OpenCL 생성 로그와 GPU 장치 FD를 함께 확인한다. 미완료/실패한 시연은 성공으로 보고하지 않는다.
-GPU 백엔드에서도 embedding/tokenizer/sampler 등 일부 보조 처리는 CPU를 사용한다. 전체 계산이 GPU라는 뜻은 아니다.
-이번 변경은 SDK APK 빌드/설치로 검증하며, 전체 AOSP 이미지는 다시 빌드하지 않는다.
+Measurements are recorded under `artifacts/litert-gemma4/`. OpenCL execution is not asserted from the GPU setting alone;
+the runtime’s OpenCL creation log and the GPU device FD are checked together. An unfinished or failed demonstration is not reported as success.
+Even on the GPU backend, some auxiliary work such as embedding, tokenizer, and sampler uses the CPU. That does not mean the entire computation is on the GPU.
+This change is validated by building and installing the SDK APK; the full AOSP image is not rebuilt.
 
-## 최적화 이전 Pixel 8 Pro 검증 결과 · 2026-11-28
+## Pixel 8 Pro validation results before optimization · 2026-11-28
 
-| 검사 | 결과 |
+| Check | Result |
 | --- | --- |
-| 실제 모델 결정 | Display 요소 선택 / 이미 선택된 2분은 DONE, 두 경우 통과 |
-| GPU API | 공식 런타임의 OpenCL 라이브러리 로드·OpenCL 장치 생성 로그 확인 |
-| 권한 분리 | UID 10125, `platform_app`, INTERNET/AUTOMATE_UI 모두 미부여, Agent와 별도 UID |
-| Engine 재사용 | 같은 태스크 두 번째 결정 `model_cache_hit=true`, load count 1 |
-| 첫 GPU 준비 | 약 47.7초. 모델 최초 복사/준비가 포함된 첫 실행은 더 길 수 있음 |
-| 저장 캐시로 재시작 | 초기화 2,919 ms |
-| 실제 버튼 판단 | 첫 판단 11,576 ms, 다음 판단 9,257 / 8,134 ms |
-| 이미 선택된 상태의 DONE | 7,704 ms |
-| 생성 속도 | 이 테스트에서 약 6.5–7.2 tokens/s (SDK 보고값) |
-| 취소 | 1,535 ms, 입력 주입 없음 |
-| 기기 검사 / 호스트 검사 | 43 / 60개 통과 |
-| 실제 GUI 작업 | 한국어 prompt → Display → Screen timeout → 2 minutes, 3회 클릭 / 6 input events |
-| 독립 목표 확인 | 화면과 `screen_off_timeout=120000` 모두 확인. 검사 후 원래 600000으로 복원 |
-| 영상 | 프롬프트 창 입력부터 담은 편집 없는 원본 53.86초 |
+| Real model decision | Display element selected / already-selected 2 minutes returned DONE; both cases passed |
+| GPU API | Official runtime loaded the OpenCL library and logged OpenCL device creation |
+| Permission separation | UID 10125, `platform_app`, INTERNET and AUTOMATE_UI both not granted, UID separate from the Agent |
+| Engine reuse | Second decision in the same task had `model_cache_hit=true`, load count 1 |
+| First GPU preparation | About 47.7 seconds. A first run that includes the initial model copy and preparation can be longer |
+| Restart from the stored cache | Initialization 2,919 ms |
+| Real button decision | First decision 11,576 ms, next decisions 9,257 / 8,134 ms |
+| DONE for an already-selected state | 7,704 ms |
+| Generation speed | About 6.5–7.2 tokens/s in this test (SDK-reported) |
+| Cancellation | 1,535 ms, no input injection |
+| Device checks / host checks | 43 / 60 passed |
+| Real GUI task | Korean prompt → Display → Screen timeout → 2 minutes, 3 clicks / 6 input events |
+| Independent goal check | Both the screen and `screen_off_timeout=120000` confirmed. Restored to the original 600000 after the check |
+| Video | Unedited original of 53.86 seconds, starting from prompt-window input |
 
-이전 응답을 정리하기 전에 다음 요청이 들어와 BUSY가 발생하던 순서 문제를 수정했다.
-또한 선택 상태를 CHECKED/UNCHECKED 문자열만으로 전달하면 모델이 이미 선택된 값을 다시 누르는 문제가 있었다.
-현재는 Accessibility에서 얻은 `current_selected_values` 목록과 각 대상의 `already_selected` boolean도 전달한다.
-합성 화면 테스트와 실제 기기 작업 모두 이 입력으로 검증했다. 합성 fixture의 입력/이유는 테스트 보고서에만 있고
-제품 실행에서는 원시 prompt/이유를 기록하지 않는다.
+A sequencing bug that produced BUSY when the next request arrived before the previous response was cleared was fixed.
+There was also a problem where passing selection state as only the CHECKED/UNCHECKED strings made the model press an already-selected value again.
+The input now also includes the `current_selected_values` list obtained from Accessibility and an `already_selected` boolean for each target.
+Both the synthetic-screen test and the real-device task were validated with this input. The synthetic fixture’s input and reasons exist only in the test report;
+product runs do not record the raw prompt or reasons.
 
-실행기 자체의 일반 GoalVerifier는 여전히 구현 전이다. 위의 특정 설정 목표는 테스트가 별도로 확인했다.
-현재 최적화 결과와 남아 있는 완료 판단 오류는 [성능 검증 문서](litert-performance.md)에서 별도로 관리한다.
+The runner’s own general GoalVerifier is still unimplemented. The specific settings goal above was checked separately by the test.
+Current optimization results and the remaining completion-judgment error are tracked separately in the [performance validation document](litert-performance.md).
 
-- [전체 결과](../../artifacts/litert-gemma4/validation.json)
-- [실제 모델 판단·권한·캐시](../../artifacts/litert-gemma4/probe.json)
-- [OpenCL 런타임 로그](../../artifacts/litert-gemma4/opencl-runtime.log)
-- [실제 GUI 작업 결과](../../artifacts/litert-gemma4/prompt-demo/validation.json)
-- [프롬프트부터 촬영한 원본 영상](../../artifacts/litert-gemma4/prompt-demo/raw.mp4)
+- [Full result](../../artifacts/litert-gemma4/validation.json)
+- [Real model decision, permissions, and cache](../../artifacts/litert-gemma4/probe.json)
+- [OpenCL runtime log](../../artifacts/litert-gemma4/opencl-runtime.log)
+- [Real GUI task result](../../artifacts/litert-gemma4/prompt-demo/validation.json)
+- [Original video filmed from the prompt](../../artifacts/litert-gemma4/prompt-demo/raw.mp4)
 
-사용자 PC에도 `/home/minjaekim/Downloads/Pixel8Pro-Gemma4-demo.mp4`로 전달했다.
+It was also delivered to the user PC as `/home/minjaekim/Downloads/Pixel8Pro-Gemma4-demo.mp4`.
 
-## 공식 자료
+## Official sources
 
-- [Gallery 저장소](https://github.com/google-ai-edge/gallery)
-- [현재 Gallery 모델 목록](https://github.com/google-ai-edge/gallery/blob/main/model_allowlists/1_0_23.json)
-- [모델 카드](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm)
+- [Gallery repository](https://github.com/google-ai-edge/gallery)
+- [Current Gallery model list](https://github.com/google-ai-edge/gallery/blob/main/model_allowlists/1_0_23.json)
+- [Model card](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm)
 - [LiteRT-LM Android/Kotlin API](https://github.com/google-ai-edge/LiteRT-LM/blob/v0.18.1/docs/api/kotlin/getting_started.md)
-- [공통 추론 계약](../interfaces/inference.md), [기존 llama.cpp](on-device-llama.md), [문서 목차](../README.md)
+- [Shared inference contract](../interfaces/inference.md), [Existing llama.cpp](on-device-llama.md), [Document index](../README.md)

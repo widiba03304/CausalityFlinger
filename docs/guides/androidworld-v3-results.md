@@ -1,138 +1,138 @@
-# Gemma 유지 · 단일 행동 계약·모달·복구·완료 검증 수정
+# Keeping Gemma · single-action contract, modal, recovery, and completion-verification changes
 
-2026-12-02, [v2의 0/12 결과](androidworld-v2-results.md)에서 확인한 구현 문제를 수정한다. 모델은 동일 Gemma 4 E2B IT이며, 기존 12개 태스크 instance·seed·홈 시작·공식 행동 예산을 보존한다. 이 작업의 범위는 호스트 평가 어댑터다. 실물 APK/제품 Bridge를 실행하는 평가는 아니다.
+On 2026-12-02, implementation problems confirmed in [v2's 0/12 result](androidworld-v2-results.md) are fixed. The model is the same Gemma 4 E2B IT, and the existing 12 task instances, seed, home start, and official action budget are preserved. The scope of this work is the host evaluation adapter. It is not an evaluation that runs the physical APK or the product Bridge.
 
-이번 실험은 알려진 실패를 바탕으로 제어부를 수정한 개발 비교다. 새 hold-out 성능이나 전체 AndroidWorld 점수로 해석하지 않는다. 기존 결과와 진단 시도는 삭제하거나 덮어쓰지 않는다.
+This experiment is a development comparison that modified the controller based on known failures. It is not interpreted as new hold-out performance or a full AndroidWorld score. Existing results and diagnostic attempts are not deleted or overwritten.
 
-## 수정 사항
+## Changes
 
-| 문제 | 변경 |
+| Problem | Change |
 | --- | --- |
-| JSON 형식 재생성 중 행동 의도가 바뀜 | 한 개 JSON object를 첫 토큰부터 LLGuidance로 제약한다. 형식 실패 후 의미를 다시 생성하는 재시도를 제거한다. 정상적인 단일 object/단일 object 배열의 명확한 키 별칭만 같은 의미로 정규화하고, 다중 행동·모호한 키·미지원 인자는 거부한다 |
-| 48 token에서 JSON/입력 내용이 잘림 | 최대 출력 96 token. context 2048·동일 샘플링·thinking/MTP off·동일 모델 파일은 유지 |
-| 권한 창에서 앱 재실행 | `task_app`과 active window owner를 구분. 권한 controller나 작은 modal 창에서는 OPEN_APP을 제공하지 않음. 현재 열린 앱 자체의 재실행도 제외 |
-| 클릭 가능한 행에서 자식 스위치 상태가 사라짐 | 하나의 비클릭 checkable 자식을 가진 행은 해당 checked·toggle role을 함께 제공. 독립 클릭 자식·형제의 상태를 빌려오지 않으며 복수 스위치는 읽기 전용 상태로 별도 관측. 탭 selected와 원본에 존재하는 range도 보존. 클릭 직전 상태가 달라지면 입력 취소 |
-| 의미 없는 부모 target 클릭 | 실제 자식 control이 있는, 자체 label이 비어 있는 큰 클릭 부모를 제외. 부모 행에만 클릭이 있고 자식이 단순 텍스트인 정상 행은 유지 |
-| 입력칸의 포커스 클릭 반복 | editable target에는 포커스·전체 선택·교체 입력을 수행하는 TYPE_TEXT를 제공. 중복되는 CLICK/LONG_PRESS 포커스 행동은 제외 |
-| 반복 차단만 하고 계속 같은 결정을 생성 | 키보드를 제외한 앱 내용으로 상태를 정규화하고 같은 상태에서 두 번 시도한 행동을 다음 생성 grammar에서 제외. 이미 맞는 필드 값은 재입력하지 않고 no-op·피드백으로 처리. 계속 같은 상태로 돌아오면 실제 BACK→HOME→STOP 복구를 수행. 복구 입력도 공식 step budget과 이력에 기록 |
-| 변화하는 시계 숫자 때문에 클릭 전 검사가 연속 실패 | 유일한 resource·package·class·window와 위치·상태가 같은 시계 형식 readout의 숫자 변화만 허용. 중복·이동·일반 label 변경·입력칸·switch에는 적용하지 않음. 실행 당시 새 element ID로 반복 횟수를 기록 |
-| 실행 전 거절이 이력에 없고 3회면 평가 중단 | 거절된 결정을 실행되지 않은 행동으로 이력·마스킹에 반영. 제어 오류 3회면 실제 복구를 예약. 거절 시의 preflight 관측도 별도로 보존 |
-| DONE을 말하지 않아 완료 검사 자체가 시작되지 않음 | 새 행동 뒤 또는 화면 상태가 바뀌면 별도 완료 검사를 수행. 같은 Gemma가 현재 UI evidence ID로 전체 목표를 검토하며, 두 번의 새 관측에서 연속 확인해야 완료로 종료 |
-| 같은 모델의 잘못된 완료 판정 | 사용자 goal의 원문 span 후보 중 데이터 값을 추출해 긍정 판정을 검증. 생성·입력의 값 존재와 삭제의 값 부재를 구분하고, 편집 후 확인/저장이 남은 폼은 완료로 종료하지 않음. 인용 evidence ID는 현재 관측에 실제 존재해야 함. 완료 검사에는 actor 이력과 복구 피드백을 넣지 않음 |
+| Action intent changes during JSON format regeneration | One JSON object is constrained by LLGuidance from the first token. The retry that regenerates meaning after a format failure is removed. Only unambiguous key aliases of a normal single object or single-object array are normalized to the same meaning; multiple actions, ambiguous keys, and unsupported arguments are rejected |
+| JSON or input content truncated at 48 tokens | Maximum output 96 tokens. Context 2048, the same sampling, thinking/MTP off, and the same model file are kept |
+| App relaunch on a permission window | Distinguish `task_app` from the active-window owner. OPEN_APP is not offered on a permission controller or a small modal window. Relaunch of the app that is already open is also excluded |
+| Child switch state disappears on a clickable row | A row with a single non-clickable checkable child also provides that checked state and toggle role. State is not borrowed from an independently clickable child or sibling, and multiple switches are observed separately as read-only state. Tab selected and a range present in the original are also preserved. If the state differs immediately before the click, the input is cancelled |
+| Meaningless parent-target clicks | A large clickable parent whose own label is empty and that has a real child control is excluded. A normal row whose click exists only on the parent row and whose children are plain text is kept |
+| Repeated focus clicks on an input field | An editable target is offered TYPE_TEXT, which focuses, selects all, and replaces the input. Duplicate CLICK/LONG_PRESS focus actions are excluded |
+| Only the repeat is blocked, and the same decision keeps being generated | State is normalized from app content excluding the keyboard, and an action already attempted twice in the same state is excluded from the next generation grammar. A field value that is already correct is not re-entered; it is handled as a no-op with feedback. If the same state keeps returning, a real BACK → HOME → STOP recovery is performed. Recovery inputs are also recorded in the official step budget and history |
+| Pre-click checks fail continuously because clock digits change | Only numeric changes of a clock-format readout that has a unique resource, package, class, and window and the same position and state are allowed. This is not applied to duplicates, movement, ordinary label changes, input fields, or switches. The repeat count is recorded under the new element ID at execution time |
+| Pre-execution rejection is absent from history, and 3 occurrences stop the evaluation | A rejected decision is reflected in history and masking as an action that was not executed. Three control errors schedule a real recovery. The preflight observation at rejection is also preserved separately |
+| The completion check itself never starts because DONE is not spoken | A separate completion check runs after a new action or when the screen state changes. The same Gemma reviews the full goal using current UI evidence IDs, and completion ends the episode only after consecutive confirmation on two new observations |
+| Wrong completion judgment by the same model | Data values are extracted from candidate raw spans of the user goal, and a positive judgment is verified against them. Presence of a value for creation and input is distinguished from absence of a value for deletion, and a form that still needs confirmation or save after editing does not end as complete. A cited evidence ID must actually exist in the current observation. Actor history and recovery feedback are not placed in the completion check |
 
-값 후보는 사용자 문장의 일반적인 word span, 인용 문자열·파일명에서 생성한다. 앱 이름과 일반 기능어를 걸러 모델이 문장 전체를 데이터 값으로 복사하지 못하게 한다. 태스크 클래스·정답·공식 oracle은 이 경로에 들어가지 않는다. 같은 Gemma가 후보에서 값만 선택하며, 새 모델은 추가하지 않는다.
+Value candidates are generated from ordinary word spans of the user sentence and from quoted strings and file names. App names and ordinary function words are filtered so the model cannot copy the whole sentence as a data value. The task class, ground truth, and official oracle do not enter this path. The same Gemma selects only the value from the candidates; no new model is added.
 
-이 값 검사는 완전한 자연어 논리 증명이 아니다. 인용 문자열·파일명은 대소문자까지 그대로 비교하고, 다른 값은 UI 표기의 대소문자·공백·구두점 차이를 정규화한다. 추가로 일치한 UI evidence도 응답에 기록한다. 값이 화면에 존재하는 것과 저장/삭제 등 전체 작업이 완료된 것은 다르므로 모델의 의미 판정 및 독립적인 공식 채점도 유지한다.
+This value check is not a complete natural-language logic proof. Quoted strings and file names are compared exactly, including case, and other values normalize case, whitespace, and punctuation differences in the UI rendering. UI evidence that additionally matched is also recorded in the response. A value existing on screen is different from the whole task, such as save or delete, being finished, so the model's semantic judgment and independent official scoring are kept.
 
-삭제에서는 지워져야 할 이름이 계속 보인다면 완료를 거부하며, 이름이 사라졌다고 해서 무조건 완료로 인정하지는 않는다. 예를 들어 다른 폴더를 보고 있어 안 보일 수도 있으므로 전체 목표의 의미 검사는 여전히 필요하다. 영어 데이터 값 추출의 일반 언어 cue·span 후보 역시 완전한 다국어 intent parser는 아니다.
+For deletion, completion is rejected if the name that should have been erased is still visible, and disappearance of the name is not unconditionally accepted as completion. For example, it may be invisible because a different folder is being viewed, so a semantic check of the full goal is still required. Ordinary language cues and span candidates for English data-value extraction are also not a complete multilingual intent parser.
 
-제약 디코딩은 문법에 맞는 prefix를 제한하지만, 출력 토큰 한도에서 문자열이 끊기는 것까지 막지는 못한다. 이런 응답은 불완전한 JSON으로 거절하고 입력을 실행하지 않는다. 의미를 다시 생성하는 형식 재시도 대신 다음 단계에서 새 관측을 요청하며, 제어 오류가 연속되면 정해진 복구를 수행한다. 따라서 **형식 재생성 0건과 최종 불완전 응답 0건은 다른 지표**다.
+Constrained decoding restricts prefixes that fit the grammar, but it does not prevent a string from being cut off at the output-token limit. Such a response is rejected as incomplete JSON and the input is not executed. Instead of a format retry that regenerates meaning, the next step requests a new observation, and if control errors continue, the defined recovery is performed. Therefore **zero format regenerations and zero final incomplete responses are different metrics**.
 
-## 별도 검증 화면
+## Separate verification screens
 
-기존 12개 앱의 정답을 프롬프트에 심는 대신 [작은 독립 앱](../../benchmarks/fixtures/control/ControlActivity.java)을 만들어 실제 에뮬레이터에서 입력·저장·실행 상태·권한 modal을 검사한다. 검증이 끝나면 앱을 제거해 평가 환경에 남기지 않는다.
+Instead of planting the answers of the existing 12 apps in the prompt, a [small independent app](../../benchmarks/fixtures/control/ControlActivity.java) was built to check input, save, running state, and the permission modal on a real emulator. When verification finishes, the app is removed so it does not remain in the evaluation environment.
 
-- [독립 검증 결과](../../artifacts/gemma-world-v3-validation/validation.json)
-- [검증 실행 코드](../../benchmarks/validate_androidworld_v3.py)
-- [호스트 회귀 검사](../../artifacts/gemma-world-v3-final-20261202/host-tests.log) · [실행 환경 검사](../../artifacts/gemma-world-v3-final-20261202/runtime-tests.log)
+- [Independent verification result](../../artifacts/gemma-world-v3-validation/validation.json)
+- [Verification runner](../../benchmarks/validate_androidworld_v3.py)
+- [Host regression checks](../../artifacts/gemma-world-v3-final-20261202/host-tests.log) · [Execution-environment checks](../../artifacts/gemma-world-v3-final-20261202/runtime-tests.log)
 
-검증 도중 editable target을 반복 클릭하는 문제, 잘못된 값인데도 같은 모델이 완료라고 판단하는 문제, 데이터 값으로 문장 전체를 복사하는 문제를 발견하고 수정했다. 이 과정은 `artifacts/gemma-world-v3-20261202/diagnostics/` 아래에 보존한다. 각 전체 실행의 시작 전에 코드를 고정하며, 이 진단 결과는 점수에 합치지 않는다.
+During verification, a problem of repeatedly clicking an editable target, a problem of the same model judging completion even for a wrong value, and a problem of copying the whole sentence as a data value were found and fixed. That process is preserved under `artifacts/gemma-world-v3-20261202/diagnostics/`. Code is pinned before each full run starts, and these diagnostic results are not merged into the score.
 
-최종 독립 검증의 상태는 `completed_with_model_failures`다. 입력 실행·값 불일치 완료 거부·권한 허용·실제 BACK/HOME 동작의 구조 검사는 통과했다. 정상 저장값에 대한 긍정 판정과 다른 요청값에 대한 부정 판정도 맞았지만, Gemma는 실행 중인 operation을 미완료로 판단하는 오류를 새 관측 두 번에서 모두 냈다. 이를 성공으로 표시하거나 assertion을 우회한 점수로 합치지 않는다. 모델 의미 판정의 실패를 따로 보존하고, 제어부 검사와 구분한 상태에서 정식 평가를 진행한다.
+The status of the final independent verification is `completed_with_model_failures`. Structural checks of input execution, rejection of completion on a value mismatch, permission allow, and real BACK/HOME behavior passed. The positive judgment for a correctly saved value and the negative judgment for a different requested value were also correct, but Gemma produced an error of judging a running operation as incomplete on both of two new observations. That is not marked as success or merged into a score that bypasses assertions. The failure of the model's semantic judgment is preserved separately, and the formal evaluation proceeds with it distinguished from the controller checks.
 
-완료 검사 호출은 화면의 요소 배치가 같아도 **새 행동 뒤에는 다시 수행**한다. 저장 상태처럼 읽기 전용 텍스트만 바뀌는 효과도 이력에 반영한다. 프레임 안정성에 쓰는 geometry signature가 같다는 이유로 완료 확인을 생략하지 않는다.
+A completion-check call is **performed again after a new action** even when the on-screen element layout is the same. An effect that changes only read-only text, such as saved state, is also reflected in history. Completion confirmation is not skipped because the geometry signature used for frame stability is the same.
 
-추가 코드 점검에서 앱 상태 key에 키보드가 섞이는 점과 삭제/미저장 폼의 완료 경계 조건을 보강했다. 해당 중간 실행은 [진단으로 전체 제외](../../artifacts/gemma-world-v3-20261202/diagnostics/invalid-state-and-postcondition-trial/INVALID-RUN.json)하고 완료된 양성 태스크도 재사용하지 않은 채 12개를 처음부터 다시 실행한다.
+An additional code review strengthened the mixing of the keyboard into the app-state key and the completion boundary conditions for delete and unsaved forms. That intermediate run was [excluded entirely as a diagnostic](../../artifacts/gemma-world-v3-20261202/diagnostics/invalid-state-and-postcondition-trial/INVALID-RUN.json), and the 12 tasks were run again from the start without reusing completed positive tasks.
 
-시계 항목 거절 후 조기 종료를 발견한 전체 실행은 `artifacts/gemma-world-v3-20261202/`에 그대로 보존한다. 이후 preflight·거절 복구와 앱 카탈로그 우선 진입 지시를 수정한 중간 실행은 `artifacts/gemma-world-v3b-20261202/`다. 이 실행은 스위치 자식 상태가 모델 입력에서 빠진 것을 찾아 초기에 [중단·제외](../../artifacts/gemma-world-v3b-20261202/INVALID-RUN.json)했다. 해당 상태 전달·입력 전 상태 재검사까지 보강한 최종 전체 실행은 `artifacts/gemma-world-v3-final-20261202/`다. 최종 점수에 이전 실행의 성공 사례를 골라 합치지 않는다. 각 실행의 전체 목록·설정·실행 소스를 보존한다. 홈의 추천 앱과 시계 widget은 이전 사용 이력과 시간의 영향을 받으므로, 공식 task instance가 같아도 시작 PNG가 byte 단위로 같은 실험은 아니다.
+The full run that found early termination after a clock-item rejection is preserved as-is in `artifacts/gemma-world-v3-20261202/`. The intermediate run that then changed preflight and rejection recovery and the instruction to prefer app-catalog entry is `artifacts/gemma-world-v3b-20261202/`. That run found that a switch child's state was missing from the model input and was [stopped and excluded](../../artifacts/gemma-world-v3b-20261202/INVALID-RUN.json) early. The final full run, which also strengthened delivery of that state and the pre-input state recheck, is `artifacts/gemma-world-v3-final-20261202/`. Success cases from earlier runs are not picked and merged into the final score. Each run preserves its full list, settings, and executed sources. Recommended apps and the clock widget on home are affected by prior usage history and the time, so even when the official task instance is the same, this is not an experiment whose start PNGs are byte-identical.
 
-[기존 스위치 관측 24건 재검사](../../artifacts/gemma-world-v3-final-20261202/observation-projection-replay.json) · [기존 시계 실패 6건 재검사](../../artifacts/gemma-world-v3-final-20261202/preflight-replay.json). 시계는 숫자만 바뀐 3건을 허용하고 크기가 달라진 3건은 계속 거절한다.
+[Re-check of 24 existing switch observations](../../artifacts/gemma-world-v3-final-20261202/observation-projection-replay.json) · [Re-check of 6 existing clock failures](../../artifacts/gemma-world-v3-final-20261202/preflight-replay.json). For the clock, 3 cases where only the digits changed are allowed, and 3 cases whose size changed continue to be rejected.
 
-AndroidWorld의 현재 접근성 프로토콜은 수집 화면의 SeekBar range/current 값을 제공하지 않았다. 필드가 제공되면 모델 입력에 보존하지만 없는 값을 만들어 넣지는 않는다. 스크린샷도 모델에 입력하지 않는 현재 평가에서는 이런 수치·시각 정보에 관측 한계가 남는다.
+The current AndroidWorld accessibility protocol did not provide SeekBar range/current values of the collected screen. When the field is provided it is preserved in the model input, but missing values are not invented. In the current evaluation, which also does not give screenshots to the model, an observation limit remains for this kind of numeric and visual information.
 
-관측은 `atomic_snapshot:false`다. 스톱워치 009의 PNG에는 약 18초, 접근성 텍스트에는 07이 기록돼 동적 readout의 시점 차이도 확인됐다. 안정성 검사는 버튼 등 작은 anchor의 배치와 상태를 확인하며, 모든 동적 숫자를 이미지와 같은 시점의 값으로 보장하지 않는다. 이 화면의 Pause·Stopwatch 상태는 일치하고 모델 입력에도 Pause가 있었으므로, 해당 완료 실패는 이 숫자 차이만으로 설명되지는 않는다.
+Observations are `atomic_snapshot:false`. The stopwatch 009 PNG shows about 18 seconds while the accessibility text records 07, so a time skew of a dynamic readout was also confirmed. The stability check confirms the layout and state of small anchors such as buttons, and does not guarantee that every dynamic number is the value from the same moment as the image. Pause and Stopwatch state on this screen matched, and Pause was also in the model input, so that completion failure is not explained by this numeric difference alone.
 
-## 평가 조건과 기록
+## Evaluation conditions and records
 
-- 모델 SHA-256: `ab7838cdfc8f77e54d8ca45eadceb20452d9f01e4bfade03e5dce27911b27e42`
-- 물리 NVIDIA GPU **7만** 노출. 컨테이너 내부 NVML/CUDA ordinal은 0일 수 있다.
+- Model SHA-256: `ab7838cdfc8f77e54d8ca45eadceb20452d9f01e4bfade03e5dce27911b27e42`
+- Only physical NVIDIA GPU **7** is exposed. The NVML/CUDA ordinal inside the container may be 0.
 - LiteRT-LM 0.18.1 / NVIDIA WebGPU-Vulkan / top-k 1, top-p 1, temperature 0, seed 0.
-- **v2와 다른 추론 설정은 첫 생성부터 제약 적용, 최대 출력 48→96이다.** 모든 추론 설정이 같다는 비교로 표시하지 않는다.
-- 모델에는 접근성 텍스트만 제공. 이미지와 원본 forest는 관측 동기화 및 사후 검토용이다.
-- 사용자 데이터 값 추출·actor·완료 verifier 요청을 구분해 저장한다. 추가 추론 횟수/비용을 숨기지 않는다.
-- 공식 oracle은 episode 종료 뒤에만 호출한다. 완료 verifier에는 goal과 UI·공개 앱 목록 이외의 evaluator 정보가 들어가지 않는다.
+- **The inference settings that differ from v2 are constraint application from the first generation, and maximum output 48 → 96.** This is not presented as a comparison in which every inference setting is the same.
+- The model is given accessibility text only. Images and the original forest are for observation synchronization and later review.
+- User data-value extraction, actor, and completion-verifier requests are stored separately. Extra inference counts and cost are not hidden.
+- The official oracle is called only after the episode ends. The completion verifier receives no evaluator information other than the goal, the UI, and the public app list.
 
-[설정](../../artifacts/gemma-world-v3-final-20261202/evaluation-config.json) · [태스크별 공식 판정](../../artifacts/gemma-world-v3-final-20261202/androidworld/summary.json) · [실행 로그](../../artifacts/gemma-world-v3-final-20261202/androidworld-run.log) · [종료 상태](../../artifacts/gemma-world-v3-final-20261202/execution-status.json)
+[Settings](../../artifacts/gemma-world-v3-final-20261202/evaluation-config.json) · [Official judgment by task](../../artifacts/gemma-world-v3-final-20261202/androidworld/summary.json) · [Run log](../../artifacts/gemma-world-v3-final-20261202/androidworld-run.log) · [Termination status](../../artifacts/gemma-world-v3-final-20261202/execution-status.json)
 
-## 결과
+## Results
 
-12개 전체 평가가 완료됐고 wrapper 종료 코드는 **0**이다. **공식 agent 성공은 0/12로 개선되지 않았다.** 종료 뒤 공식 goal 검사에서는 3개가 완전히 충족됐고 복합 과제 1개가 0.5점을 받았다. goal 점수 합계 3.5를 성공 태스크 3.5개로 표현하지 않는다.
+All 12 evaluations completed, and the wrapper exit code is **0**. **Official agent success did not improve, remaining 0/12.** In the official goal check after termination, 3 were fully satisfied and 1 compound task received 0.5. The goal-score sum of 3.5 is not expressed as 3.5 successful tasks.
 
-| 지표 | v2 | 최종 v3 |
+| Metric | v2 | Final v3 |
 | --- | ---: | ---: |
-| 공식 agent 완전 성공 | 0/12 | 0/12 |
-| 종료 시 goal 완전 달성 | 1/12 | 3/12 |
-| goal 부분 달성 | 0 | 1 (0.5점) |
-| 공식 step 수 | 140 | 140 |
-| 실제 입력 | 71 | 120 |
-| 형식 재생성 | 108 | 0 |
-| 최종 actor 응답 거절 | 0 | 1 |
-| 실제 BACK/HOME 복구 입력 | 0 | 2 (모두 BACK) |
-| 동일 값 재입력 생략 | 0 | 15 |
-| 실제 모델 생성 횟수, 형식 재생성 포함 | 248 | 271 |
-| 태스크 실행시간 합계 | 22.0분 | 38.1분 |
+| Official agent full success | 0/12 | 0/12 |
+| Goal fully achieved at termination | 1/12 | 3/12 |
+| Partial goal achievement | 0 | 1 (0.5 points) |
+| Official step count | 140 | 140 |
+| Actual inputs | 71 | 120 |
+| Format regenerations | 108 | 0 |
+| Final actor response rejections | 0 | 1 |
+| Actual BACK/HOME recovery inputs | 0 | 2 (both BACK) |
+| Same-value re-entry skipped | 0 | 15 |
+| Actual model generations, including format regeneration | 248 | 271 |
+| Sum of task execution time | 22.0 minutes | 38.1 minutes |
 
-최종 모델 생성은 actor 136 + verifier 123 + 값 추출 12 = 271회다. v2는 actor 요청 140회에 형식 재생성 108회를 더해 **248회**다. 비교 도구는 이제 `raw_responses` 개수를 세므로 요청 수를 생성 횟수로 잘못 표시하지 않는다. 과거 실행 파일은 수정하지 않았고, 새 비교 JSON에 이 집계 방식을 적용했다. 중앙 actor 요청 시간은 약 5.07→4.39초지만 전체 실행시간은 늘었다. 추가 관측·실제 입력·검사와 실행 환경 변동이 섞인 결과이므로 단일 요인의 속도 향상/저하로 해석하지 않는다.
+Final model generations are actor 136 + verifier 123 + value extraction 12 = 271. v2 is 140 actor requests plus 108 format regenerations, **248**. The comparison tool now counts `raw_responses`, so it no longer misreports request count as generation count. Past run files were not modified, and this aggregation was applied in the new comparison JSON. Median actor request time is about 5.07 → 4.39 seconds, but total execution time increased. Extra observations, real inputs, checks, and execution-environment variation are mixed in, so this is not interpreted as a speedup or slowdown of a single factor.
 
-[v2 대비 비교 JSON](../../artifacts/gemma-world-v3-final-20261202/comparison-v2.json) · [최초 실행 대비 비교 JSON](../../artifacts/gemma-world-v3-final-20261202/comparison-baseline.json)
+[Comparison JSON against v2](../../artifacts/gemma-world-v3-final-20261202/comparison-v2.json) · [Comparison JSON against the original run](../../artifacts/gemma-world-v3-final-20261202/comparison-baseline.json)
 
-| 태스크 | 공식 agent | 종료 시 goal | 관측된 실패/결과 |
+| Task | Official agent | Goal at termination | Observed failure/result |
 | --- | ---: | ---: | --- |
-| AudioRecorderRecordAudio | 0 | 0 | 초기 설정·샘플레이트 변경에 머물러 녹음하지 못함 |
-| CameraTakePhoto | 0 | 0 | 카메라 앱 대신 설정의 Camera 권한 메뉴 탐색 |
-| ClockStopWatchRunning | 0 | 1 | 실행 달성. Pause·증가한 시간이 보여도 완료 검사 false |
-| ClockTimerEntry | 0 | 0 | 요청 시간을 입력하지 않고 시계 설정·볼륨으로 이동 |
-| ContactsAddContact | 0 | 0 | 이름·번호 입력 후 번호 삭제/재입력, 저장 미완료 |
-| MarkorCreateNote | 0 | 0 | 이름·확장자 칸에 전체 파일명 입력/반복, 생성 미완료 |
-| MarkorDeleteNote | 0 | 0 | 편집·보기 전환과 파일 설정 탐색, 삭제 미완료 |
-| OpenAppTaskEval | 0 | 1 | 앱은 열었으나 멈추지 않고 요청하지 않은 John/Doe 입력 |
-| SystemBluetoothTurnOff | 0 | 1 | 마지막 10번째 행동에서 끔. 이후 완료 확인 예산 없음 |
-| SystemBrightnessMax | 0 | 0 | Chrome·Chrome 설정을 탐색하다 실제 BACK 복구 |
-| SystemWifiTurnOn | 0 | 0 | checked=true를 받고도 완료 false, 다시 눌러 끔 |
-| TurnOffWifiAndTurnOnBluetooth | 0 | 0.5 | Wi-Fi를 끈 상태로 끝났으나 Bluetooth 활성화 미달성 |
+| AudioRecorderRecordAudio | 0 | 0 | Stayed on initial setup and sample-rate changes and did not record |
+| CameraTakePhoto | 0 | 0 | Explored the Camera permission menu in Settings instead of the camera app |
+| ClockStopWatchRunning | 0 | 1 | Running was achieved. Completion check was false even though Pause and an increasing time were visible |
+| ClockTimerEntry | 0 | 0 | Did not enter the requested time and moved to clock settings and volume |
+| ContactsAddContact | 0 | 0 | After entering name and number, deleted and re-entered the number; save not completed |
+| MarkorCreateNote | 0 | 0 | Entered the full file name into the name and extension fields, and repeated; creation not completed |
+| MarkorDeleteNote | 0 | 0 | Explored edit/view switching and file settings; deletion not completed |
+| OpenAppTaskEval | 0 | 1 | The app opened, but it did not stop and entered unrequested John/Doe |
+| SystemBluetoothTurnOff | 0 | 1 | Turned off on the last, 10th action. No budget remained afterward for completion confirmation |
+| SystemBrightnessMax | 0 | 0 | Explored Chrome and Chrome settings, then a real BACK recovery |
+| SystemWifiTurnOn | 0 | 0 | Completion was false even after receiving checked=true, then pressed again and turned it off |
+| TurnOffWifiAndTurnOnBluetooth | 0 | 0.5 | Ended with Wi-Fi off, but Bluetooth activation was not achieved |
 
-## 남은 병목과 해석
+## Remaining bottlenecks and interpretation
 
-**관측 전달·입력 제어만의 문제는 아니다.** Wi-Fi 004·006은 모델에게 `checked=true`가 실제 전달됐는데도 완료 검사가 false였고 actor가 다시 눌러 껐다. 스톱워치 008·009도 Pause와 Stopwatch가 현재 입력에 존재하는데 false였다. 반대로 Bluetooth는 마지막 행동에 성공했으므로, 완료 검사가 틀렸다고 단정할 기회 자체가 없었다. 두 사례를 같은 원인으로 묶지 않는다.
+**This is not a problem of observation delivery and input control alone.** On Wi-Fi 004 and 006, `checked=true` was actually delivered to the model, yet the completion check was false and the actor pressed again and turned it off. On stopwatch 008 and 009, Pause and Stopwatch were present in the current input and the result was still false. Conversely, Bluetooth succeeded on the last action, so there was no opportunity to conclude that the completion check was wrong. The two cases are not grouped as the same cause.
 
-현재 병목은 Gemma와 이 프롬프트/출력 계약의 **경로 선택·작업 진행·완료 판정**이다. 모델 가중치만의 한계라고 분리 증명한 실험은 아니다. actor와 verifier가 같은 모델이며, 목표와 맞는 화면에서도 잘못된 부정 판정이 나고 목표와 무관한 앱/입력을 선택한다. 다음 정책 실험은 같은 관측을 사용한 판단·완료 검사 비교로 분리해야 한다. 태스크별 정답 규칙을 넣거나 공식 oracle로 agent를 유도하지 않았다.
+The current bottleneck is **path selection, task progress, and completion judgment** of Gemma and this prompt/output contract. This is not an experiment that separately proves a limit of the model weights alone. The actor and verifier are the same model; a wrong negative judgment occurs even on a screen that matches the goal, and apps and inputs unrelated to the goal are selected. The next policy experiment must be separated as a comparison of judgment and completion checks that use the same observations. Per-task answer rules were not inserted, and the official oracle was not used to steer the agent.
 
-완료 처리에도 남은 설계 제약이 있다. 현재 방식은 새 관측 두 번의 긍정을 다음 step에서 받으므로 마지막 행동에 달성하면 공식 예산 안에 확인할 수 없다. 현재 화면만 증거로 받는 verifier는 여러 화면에 걸친 복합 목표의 이전 달성 상태도 충분히 추적하지 못한다. 검증된 하위 목표의 상태 기록과 예산 경계의 읽기 전용 완료 확인은 후속 제어 설계 대상이다. 이 실험의 점수를 올리려고 예산 종료 뒤 DONE을 붙이지 않았다.
+The completion handling also has a remaining design constraint. The current method receives two positives on new observations at the next step, so an achievement on the last action cannot be confirmed inside the official budget. A verifier that receives only the current screen as evidence also cannot sufficiently track prior achievement of a compound goal that spans several screens. A state record of verified subgoals, and a read-only completion confirmation at the budget boundary, are subjects of later control design. DONE was not appended after budget termination in order to raise this experiment's score.
 
-관측의 비원자성과 원본에 없는 range 값, 이미지를 모델에게 주지 않는 제약도 남아 있다. 따라서 공식 0/12가 전부 모델 가중치 탓이거나 관측 문제가 완전히 사라졌다고 결론 내리지 않는다. 다만 정확한 버튼/상태가 제공된 장면에서의 잘못된 판단은 기록으로 확인됐다.
+Non-atomicity of observations, range values absent from the original, and the constraint of not giving images to the model also remain. Therefore the official 0/12 is not concluded to be entirely the fault of the model weights, nor is it concluded that observation problems have completely disappeared. Wrong judgments on scenes where the correct button and state were provided were, however, confirmed in the record.
 
-[남은 실패의 근거 목록](../../artifacts/gemma-world-v3-final-20261202/residual-diagnosis.json) · [실행 중인데 미완료라고 한 입력/출력](../../artifacts/gemma-world-v3-final-20261202/androidworld/ClockStopWatchRunning/009.json) · [해당 화면](../../artifacts/gemma-world-v3-final-20261202/androidworld/ClockStopWatchRunning/009.png) · [Wi-Fi 켜짐을 받고 다시 누른 단계](../../artifacts/gemma-world-v3-final-20261202/androidworld/SystemWifiTurnOn/004.json)
+[Evidence list of remaining failures](../../artifacts/gemma-world-v3-final-20261202/residual-diagnosis.json) · [Input/output that said incomplete while running](../../artifacts/gemma-world-v3-final-20261202/androidworld/ClockStopWatchRunning/009.json) · [That screen](../../artifacts/gemma-world-v3-final-20261202/androidworld/ClockStopWatchRunning/009.png) · [Step that received Wi-Fi on and pressed again](../../artifacts/gemma-world-v3-final-20261202/androidworld/SystemWifiTurnOn/004.json)
 
-## 검증과 오류 집계
+## Verification and error aggregates
 
-- 호스트 회귀 검사 125개: 124 통과, Pillow 의존 검사 1개 생략. 같은 검사를 포함한 평가 환경 검사 46개는 모두 통과.
-- [기록 감사](../../artifacts/gemma-world-v3-final-20261202/trace-audit.json): 140단계·원본 forest/관측/이미지 261쌍·모델 응답 271개·실제 입력 120건·정상 기기 ACK 161개를 검사했다. 소스 고정, 이미지 hash, 원본과 요소 일치, target 재연결/상태·입력 위치, GPU 7 제한을 확인했다. 이는 의미적인 태스크 성공을 보증하는 검사가 아니다.
-- 출력 한도에 걸린 불완전 JSON 1건은 실행 없이 거절했다. 실행 전 거절 2건과 불안정 관측 1건도 재관측했다. 형식 재생성은 하지 않았다.
-- 화면 캡처 10초 타임아웃 1건은 관측 없는 RUNTIME_ERROR 단계로 남았고 다음 단계에서 회복했다. 비교 JSON의 `empty_observations=1`은 이 관측 없는 단계를 뜻한다. 내부 수집 중 버린 빈 트리 샘플 9개와 구분한다. 평가기 자체의 error 결과는 0건이다.
-- 모델 서버는 전체 응답에서 물리 GPU 7·동일 모델 hash·load count 1을 유지했다. [물리/컨테이너 ordinal 확인](../../artifacts/gemma-world-v3-final-20261202/gpu-ordinal-verification.json)과 [실행 manifest](../../artifacts/gemma-world-v3-final-20261202/execution-manifest.json)를 저장했다.
-- [독립 앱 검증](../../artifacts/gemma-world-v3-validation/validation.json)은 제어 경로 검사 통과·모델 의미 판정 오류 2건으로 구분한다. 이 결과를 정식 AndroidWorld 점수에 더하지 않았다.
+- 125 host regression checks: 124 passed, 1 Pillow-dependent check skipped. All 46 evaluation-environment checks, including the same check, passed.
+- [Record audit](../../artifacts/gemma-world-v3-final-20261202/trace-audit.json): checked 140 steps, 261 original forest/observation/image pairs, 271 model responses, 120 real inputs, and 161 normal device ACKs. Confirmed source pinning, image hashes, original-to-element match, target reattachment, state and input position, and the GPU 7 restriction. This is not a check that guarantees semantic task success.
+- 1 incomplete JSON that hit the output limit was rejected without execution. 2 pre-execution rejections and 1 unstable observation were also re-observed. There was no format regeneration.
+- 1 screen-capture timeout of 10 seconds remained as a RUNTIME_ERROR step with no observation and recovered on the next step. `empty_observations=1` in the comparison JSON means this step with no observation. It is distinguished from 9 empty-tree samples discarded during internal collection. Evaluator error results themselves are 0.
+- The model server kept physical GPU 7, the same model hash, and load count 1 across all responses. [Physical/container ordinal confirmation](../../artifacts/gemma-world-v3-final-20261202/gpu-ordinal-verification.json) and the [execution manifest](../../artifacts/gemma-world-v3-final-20261202/execution-manifest.json) were saved.
+- [Independent-app verification](../../artifacts/gemma-world-v3-validation/validation.json) is distinguished as control-path checks passed and 2 model semantic-judgment errors. This result was not added to the formal AndroidWorld score.
 
-[최종 검증 요약](../../artifacts/gemma-world-v3-final-20261202/validation-summary.json) · [비교·감사 도구의 고정 소스](../../artifacts/gemma-world-v3-final-20261202/analysis-source-hashes.json)
+[Final verification summary](../../artifacts/gemma-world-v3-final-20261202/validation-summary.json) · [Pinned sources of the comparison and audit tools](../../artifacts/gemma-world-v3-final-20261202/analysis-source-hashes.json)
 
-읽기 전용 기록 감사는 아래처럼 재실행한다. Pillow가 포함된 평가 환경을 사용한다.
+The read-only record audit is rerun as follows. Use the evaluation environment that includes Pillow.
 
 ```bash
 python3 scripts/gui-benchmarks.py exec -- python scripts/audit-world-run.py artifacts/gemma-world-v3-final-20261202
 ```
 
-## 재실행
+## Rerun
 
-아래 명령은 추론 서버가 실행 중이지 않은 경우의 예시다. 이미 상주한 서버를 재사용한다면 첫 명령을 생략하고, 현재 서버의 `inference-server.json`을 새 출력 폴더에 복사해야 한다. runner가 해당 metadata의 정책 source hash와 현재 파일을 비교한다. 다른 소스의 서버를 재사용할 수 없으며, 재시작은 이 프로젝트의 전용 서버만 대상으로 한다. 기존 출력 경로는 보존하고 새 실험 폴더를 지정한다.
+The commands below are an example for when the inference server is not running. If an already resident server is reused, skip the first command and copy that server's `inference-server.json` into the new output folder. The runner compares the policy source hash in that metadata with the current file. A server built from different sources cannot be reused, and a restart targets only this project's dedicated server. Preserve the existing output path and specify a new experiment folder.
 
 ```bash
 python3 scripts/start-gemma-benchmark.py --gpu 7 --output artifacts/gemma-world-v3-new-run
@@ -143,4 +143,4 @@ python3 scripts/compare-androidworld.py --baseline artifacts/gemma-world-v2-2026
   --allow-inference-change max_output_tokens --allow-inference-change constrained_decoding
 ```
 
-[정책·출력 검증](../../benchmarks/androidworld_policy_v3.py) · [복구 제어](../../benchmarks/androidworld_control_v3.py) · [실행 루프](../../benchmarks/run_androidworld_v3.py) · [문서 목차](../README.md)
+[Policy and output verification](../../benchmarks/androidworld_policy_v3.py) · [Recovery control](../../benchmarks/androidworld_control_v3.py) · [Execution loop](../../benchmarks/run_androidworld_v3.py) · [Document index](../README.md)

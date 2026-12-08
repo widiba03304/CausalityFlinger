@@ -1,31 +1,30 @@
 # SUGILITE: Creating Multimodal Smartphone Automation by Demonstration
 
-- 원문: [논문 본문](https://www.cs.cmu.edu/~NatProg/papers/p6038-li-Sugilite-CHI2017.pdf)
-- 읽은 판본: CHI 2017 출판 논문
-- 분류: 시연 기반 자동화·접근성 이벤트
-- 정리일: 2026-12-06
+- Source: [full paper](https://www.cs.cmu.edu/~NatProg/papers/p6038-li-Sugilite-CHI2017.pdf)
+- Version read: CHI 2017 published paper
+- Category: demonstration-based automation·accessibility events
+- Compiled: 2026-12-06
 
 ## Summary
 
-사용자의 음성 지시와 한 번의 앱 조작 시연을 연결하여 재실행 가능한 스크립트를 만드는 시스템이다. LLM 이전 모바일 자동화의 중요한 비교점이며 Android 접근성 정보의 활용을 구체적으로 보여준다.
+A system that links a user's spoken instruction with one demonstration of operating an app, and from that link builds a script that can be run again. It is an important point of comparison for mobile automation from before large language models, and it shows concretely how Android accessibility information is used.
 
 ## Motivation
 
-개발자가 제공한 명령에 한정된 개인 비서와 일반 사용자가 작성하기 어려운 자동화 코드를 보완하려 한다. 사용자가 직접 가르친 반복 업무를 음성으로 다시 실행할 수 있게 한다.
+The aim is to fill the gap left by personal assistants limited to commands that a developer provided, and by automation code that ordinary users find hard to write. It lets a user run again, by voice, the repetitive tasks they taught the system themselves.
 
 ## Problem
 
-시연의 고정 좌표를 그대로 재생하는 대신 사용자의 의도와 바뀔 수 있는 인자를 식별하고 다른 화면 콘텐츠에도 실행해야 한다.
+The user's intent, and parameters that can change, must be identified, and the script must also run on different screen content, in place of replaying the demonstration's fixed coordinates unchanged.
 
 ## Challenges
 
-같은 텍스트의 버튼, 동적으로 이동하는 항목, 여러 단계 메뉴의 일반화, 자연어와 실제 입력 문자열의 차이가 문제다. 의미를 자동으로 확정하기 어려울 때 사용자가 교정할 수 있어야 한다.
+Buttons that share the same text, items that move dynamically, generalization across multi-step menus, and the gap between natural language and the actual input string are the problems. When the meaning is hard to settle automatically, the user must be able to correct it.
 
 ## Solutions
 
-AccessibilityService가 클릭·텍스트 변경·window/content 변경 이벤트와 노드의 text, content-description, view-id, bounds, 부모·자식 특징을 기록한다. 고유 식별 특징을 휴리스틱으로 선택하고 불명확하면 사용자가 선택한다. 명령과 조작 값을 맞춰 인자를 추출하고 병렬 노드·스크립트 분기로 일반화한다. 화면 변경 이벤트가 실행을 구동하므로 프로젝트의 정적 VH 외 시간적 신호를 살피는 선행 연구다.
+An AccessibilityService records click, text-change, and window and content-change events, together with each node's text, content description, view id, bounds, and parent and child features. Features that uniquely identify a target are chosen by heuristics, and the user chooses when the choice is unclear. Parameters are extracted by aligning the command with the values that were operated on, and generalization uses parallel nodes and script branches. Because screen-change events drive execution, this is prior work that examines temporal signals beyond the static view hierarchy used in this project.
 
 ## Evaluation
 
-시스템 구현과 EVALUATION을 검토했다. 19명이 튜토리얼 후 4개 업무에 대해 만든 76개 스크립트 중 65개(85.5%)가 의도대로 실행됐다. 이는 새로운 지시에 대한 자율 에이전트 성공률이 아니라 사람이 시연해 만든 스크립트의 실행 성공률이다. 유료 주문 등은 최종 제출 이전에 멈췄다. 평가가 straight-line script에 집중되어 복잡한 오류 복구·분기 전체를 검증한 결과는 아니다.
-
+The system implementation and the EVALUATION section were reviewed. After a tutorial, 19 participants produced 76 scripts for 4 tasks, and 65 of them (85.5%) executed as intended. This is the execution success rate of scripts a person created by demonstration, not the success rate of an autonomous agent on new instructions. Paid orders and similar actions were stopped before the final submission. The evaluation concentrates on straight-line scripts, so it is not a result that verified complex error recovery and branching as a whole.

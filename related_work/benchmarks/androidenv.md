@@ -1,31 +1,30 @@
 # AndroidEnv: A Reinforcement Learning Platform for Android
 
-- 원문: [논문 본문](https://arxiv.org/html/2105.13231v1)
-- 읽은 판본: arXiv:2105.13231v1
-- 분류: 실제 Android 기반 RL 환경
-- 정리일: 2026-12-06
+- Source: [paper](https://arxiv.org/html/2105.13231v1)
+- Version read: arXiv:2105.13231v1
+- Category: RL environment based on real Android
+- Compiled: 2026-12-06
 
 ## Summary
 
-Android OS를 그대로 실행하면서 픽셀 관측과 저수준 터치 제어를 제공하는 범용 RL 플랫폼이다. 게임과 일반 앱을 동일한 인터페이스로 다루며, 자연어 모바일 업무를 위한 고정 성공률 벤치마크 자체가 핵심은 아니다.
+A general-purpose RL platform that runs the Android OS as-is and provides pixel observations together with low-level touch control. Games and ordinary apps are handled through the same interface. A fixed success-rate benchmark for natural-language mobile tasks is not itself the core of the work.
 
 ## Motivation
 
-앱마다 다른 API나 환경 재구현 없이 실제 기기와 유사한 상호작용에서 범용 정책을 학습하고 싶다. Android의 앱 생태계를 재사용하면 다양한 시각·시간·제어 과제를 확보할 수 있다.
+The goal is to learn a general policy from interaction similar to a real device, without a different API or a reimplemented environment for each app. Reusing Android's app ecosystem yields a variety of visual, temporal, and control tasks.
 
 ## Problem
 
-Android는 에이전트 호출에 맞춰 정지하는 시뮬레이터가 아니다. OS가 계속 실행되는 가운데 관측, 행동, 보상과 재설정 인터페이스를 일관되게 제공해야 한다.
+Android is not a simulator that pauses to match the agent's calls. While the OS keeps running, observation, action, reward, and reset interfaces must be provided consistently.
 
 ## Challenges
 
-좌표·터치 유지 시간·손가락을 떼는 시점이 모두 의미를 가진다. 관측 시점과 추론 지연이 행동 결과에 영향을 주며, 앱의 실제 목표를 판정할 보상 신호도 필요하다.
+Coordinates, how long a touch is held, and the moment a finger lifts all carry meaning. The time of observation and inference delay affect the outcome of an action, and a reward signal that judges the app's actual goal is also required.
 
 ## Solutions
 
-dm_env 인터페이스에 screenshot 중심 관측과 TOUCH/LIFT/REPEAT, 정규화 좌표를 노출한다. wrapper로 격자 행동이나 탭을 구성할 수 있다. 외부 task 설정으로 앱 실행·초기화와 log/accessibility 기반 이벤트를 연결한다. 시간 제한 wrapper는 호출 속도를 조절하지만 OS를 lockstep으로 바꾸지는 않는다. 본 프로젝트에서 입력 주입부터 화면 갱신까지의 시간 정보가 왜 별도 관측 축인지 보여준다.
+The dm_env interface exposes screenshot-centered observations, TOUCH, LIFT, and REPEAT, and normalized coordinates. Wrappers can construct grid actions or taps. An external task configuration connects app launch and initialization with events based on logs and accessibility. A time-limit wrapper regulates the call rate, but it does not turn the OS into lockstep. This shows why, in this project, the timing from input injection through screen update is a separate observation axis.
 
 ## Evaluation
 
-§3–5의 플랫폼·baseline 실험을 검토했다. 초기 과제 모음은 약 30개 앱의 100개 이상 과제를 포함하며, 대표 게임 6개에서 DDPG/D4PG/MPO 및 DQN/IMPALA/R2D2를 비교한다. 인간 점수 정규화 return을 사용하고 연속/이산 행동 공간을 별도 설정한다. 일부 게임은 학습되지만 모든 게임을 해결하지 못한다. 게임 return을 모바일 업무 성공률로 읽으면 안 되며, task 설정용 내부 신호가 기본 에이전트 관측으로 모두 제공되는 것도 아니다.
-
+The platform and baseline experiments in Sections 3–5 were reviewed. The initial task collection includes more than 100 tasks across about 30 apps, and DDPG, D4PG, and MPO, together with DQN, IMPALA, and R2D2, are compared on six representative games. Return is normalized by human score, and continuous and discrete action spaces are configured separately. Some games are learned, but not every game is solved. Game return should not be read as a mobile-task success rate, and the internal signals used to configure tasks are not all supplied as the default agent observation.

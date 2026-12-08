@@ -1,38 +1,38 @@
-# 서버 GPU 사용 제한
+# Server GPU usage limits
 
-이 프로젝트의 NVIDIA 연산은 **물리 GPU 6·7번만** 허용한다.
-프로젝트가 관리하는 `scripts/*.py`, `scripts/*.sh`, `benchmarks/*.py` 진입점에 공통 제한을 적용한다.
-다른 사용자의 프로세스나 서버 전체 드라이버 설정은 바꾸지 않는다.
+NVIDIA compute in this project is allowed on **physical GPUs 6 and 7 only**.
+A common restriction is applied to project-managed entry points in `scripts/*.py`, `scripts/*.sh`, and `benchmarks/*.py`.
+Processes belonging to other users and server-wide driver settings are not changed.
 
-| 실행 위치 | 제한 |
+| Where it runs | Restriction |
 | --- | --- |
-| 호스트 CUDA | 기본 `CUDA_VISIBLE_DEVICES=6,7`, `CUDA_DEVICE_ORDER=PCI_BUS_ID` |
-| 허용 GPU 선택 | `CAUSALITY_GPU_DEVICES=6`, `7`, `6,7`만 허용; 다른 번호·중복은 실행 전에 오류 |
-| NVIDIA 컨테이너 | 노출된 `/dev/nvidiaN`이 6·7의 부분집합인지 검사 |
-| Vulkan 추론 | 호스트 직접 실행 거부. Docker `--gpus`로 물리 장치를 제한한 전용 컨테이너 사용 |
+| Host CUDA | Default `CUDA_VISIBLE_DEVICES=6,7`, `CUDA_DEVICE_ORDER=PCI_BUS_ID` |
+| Allowed GPU selection | Only `CAUSALITY_GPU_DEVICES=6`, `7`, or `6,7` are allowed; any other number or a duplicate is an error before launch |
+| NVIDIA containers | Check that the exposed `/dev/nvidiaN` devices are a subset of 6 and 7 |
+| Vulkan inference | Direct execution on the host is rejected. Use a dedicated container whose Docker `--gpus` list limits the physical devices |
 
-Vulkan은 `CUDA_VISIBLE_DEVICES`로 제한되지 않으므로 추론 컨테이너의 장치 노출도 별도로 제한한다.
-현재 Gemma 컨테이너는 `DeviceIDs=["7"]`이며 `/dev/nvidia7`만 노출한다.
-컨테이너 안에서 CUDA ordinal `0`으로 표시되더라도 호스트의 **물리 GPU 7번**이다.
+Vulkan is not restricted by `CUDA_VISIBLE_DEVICES`, so device exposure of the inference container is restricted separately.
+The current Gemma container uses `DeviceIDs=["7"]` and exposes only `/dev/nvidia7`.
+Even if it appears as CUDA ordinal `0` inside the container, it is **physical GPU 7** on the host.
 
 ```bash
-# 기본: 물리 GPU 7번 한 장, 포그라운드에서 추론 서버 실행
-# 이미 상주 중이면 이 명령은 생략한다.
+# Default: one physical GPU 7, run the inference server in the foreground
+# Skip this command if it is already resident.
 python3 scripts/start-gemma-benchmark.py --gpu 7
 
-# 다른 터미널: 실제 평가
+# Another terminal: the actual evaluation
 python3 scripts/gui-benchmarks.py exec -- python benchmarks/run_gemma_benchmarks.py \
   --output artifacts/gemma-baseline-20261130
 
-# 정책 검사: 잘못된 요청 거부·컨테이너 논리 번호 매핑·진입점 누락 검사
+# Policy checks: reject invalid requests, map container logical ordinals, and detect missing entry points
 python3 -m unittest discover -s tests -p test_gpu_policy.py -v
 ```
 
-현재 추론 서버는 GPU 7에 상주한다. 종료할 때는 전용 컨테이너만 `docker stop causality-gemma-benchmark`로 중지한다.
-모델·컴파일·앱 snapshot 캐시는 호스트에 남는다. 정책 코드를 수정했으면 추론 서버도 다시 시작하고 새 평가 출력 디렉터리를 사용한다.
+The current inference server resides on GPU 7. To stop it, stop only the dedicated container with `docker stop causality-gemma-benchmark`.
+Model, compile, and app snapshot caches remain on the host. If the policy code was modified, restart the inference server as well and use a new evaluation output directory.
 
-호스트에서 외부 `CUDA_VISIBLE_DEVICES=0`을 물려받아도 공통 진입점이 허용 GPU 값으로 덮어쓴다.
-GPU를 선택할 때는 `CAUSALITY_GPU_DEVICES` 또는 위 시작 명령의 `--gpu`를 사용한다.
-기존 AOSP·Android SDK·외부 라이브러리 소스의 실행 파일은 편집하지 않고 프로젝트 래퍼를 거친다.
+Even if the host inherits an external `CUDA_VISIBLE_DEVICES=0`, the common entry point overwrites it with the allowed GPU value.
+To select a GPU, use `CAUSALITY_GPU_DEVICES` or `--gpu` on the start command above.
+Executables in the existing AOSP, Android SDK, and external library sources are not edited; they are invoked through project wrappers.
 
-- [실제 평가 결과](gemma-benchmark-results.md) · [벤치마크 설치](gui-benchmarks.md) · [문서 목차](../README.md)
+- [Actual evaluation results](gemma-benchmark-results.md) · [Benchmark setup](gui-benchmarks.md) · [Document index](../README.md)

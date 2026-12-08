@@ -1,75 +1,75 @@
-# OpenRouter 단일 클릭 시연
+# OpenRouter single-click demonstration
 
-현재 권장 경로는 [접근성 요소 ID 기반 시연](accessibility-agent.md)이다. 아래는 그 전에 작성한 좌표 기반 단일 클릭 경로의 기록이다.
+The currently recommended path is the [accessibility element-ID demonstration](accessibility-agent.md). What follows is the record of the earlier coordinate-based single-click path.
 
-2026-11-26에 추가한 개발용 계측 실행기다. 일반 사용자용 태스크 화면이나 상시 AgentService를 구현한 것은 아니다.
-기존 설정 앱에 암호화 저장한 키와 선택 모델을 사용해, **실제 Agent UID → 클라우드 추론 → Bridge TAP → 네이티브 결과 확인**을 연결한다.
+This is a development instrumentation runner added on 2026-11-26. It is not a general-user task screen and it is not a resident AgentService.
+Using a key and selected model already stored encrypted in the existing settings app, it connects **the real Agent UID → cloud inference → Bridge TAP → native result check**.
 
-## 시연 흐름
+## Demonstration flow
 
-1. 개발용 실행기가 테스트 앱을 연다. 앱 실행은 시연 준비이며 모델의 행동으로 세지 않는다.
-2. Agent 앱 UID로 Bridge에 바인딩하고 허용 패키지를 테스트 앱 하나로 제한한 세션을 연다.
-3. Bridge에서 커서 없는 PNG를 받아 672×1496 이미지로 축소한다. 현재 화면의 활성 UI 요소 이름·이미지 좌표 bounds도 함께 구성한다.
-4. `openai/gpt-4.1-mini`에 “Open dialog 버튼을 한 번 눌러 대화상자를 열어라”라는 목표와 관측을 보낸다.
-5. 모델은 `{"action":"TAP","x":...,"y":...}` 한 개를 반환한다. 지원 필드·정수·이미지 범위를 검사하고 display 좌표로 변환한다.
-6. 시험 오라클은 모델의 점이 요청한 네이티브 버튼 안인지 확인한다. 실패하면 입력하지 않으며 좌표를 보정하지 않는다.
-7. 녹화를 시작하고 그 모델 좌표를 그대로 Bridge에 전달한다. 실제 DOWN/UP과 ActionVisualizer가 동작한다.
-8. 새 접근성 관측에서 대상 패키지·`Probe dialog` 제목·`Window focus probe` 메시지를 확인하고 새 캡처를 남긴다.
-9. 세션을 닫아 커서 퇴장을 마친다.
+1. The development runner opens the test app. Launching the app is demonstration setup and is not counted as a model action.
+2. It binds to the Bridge with the Agent app UID and opens a session whose allowed package is restricted to the single test app.
+3. It receives a cursor-free PNG from the Bridge and scales it to a 672×1496 image. It also builds the active UI element names and image-coordinate bounds for the current screen.
+4. It sends `openai/gpt-4.1-mini` the goal “Press the Open dialog button once to open the dialog,” together with the observation.
+5. The model returns one `{"action":"TAP","x":...,"y":...}`. Supported fields, integers, and the image range are checked, then the point is converted to display coordinates.
+6. The test oracle checks that the model’s point lies inside the requested native button. On failure it does not inject input and does not correct the coordinates.
+7. Recording starts, and those model coordinates are passed to the Bridge unchanged. A real DOWN/UP and the ActionVisualizer run.
+8. A new accessibility observation confirms the target package, the `Probe dialog` title, and the `Window focus probe` message, and a new capture is saved.
+9. The session is closed, which completes cursor exit.
 
-클릭 직후 Bridge가 UNAVAILABLE을 반환하면 캡처만 100ms 간격으로 최대 12회 시도한다.
-클릭을 재실행하지 않는다. 이후에도 깨끗한 캡처를 얻지 못하면 개발용 사람 확인 스크린샷을 별도로 남기고
-`after_capture`와 `after_bridge_capture_error`로 구분한다. 이 대체 이미지를 모델용 깨끗한 관측이라고 취급하지 않는다.
+If the Bridge returns UNAVAILABLE immediately after the click, capture alone is retried at 100 ms intervals, up to 12 times.
+The click is not replayed. If a clean capture is still unavailable, a separate development screenshot for human review is saved and
+distinguished as `after_capture` versus `after_bridge_capture_error`. That fallback image is not treated as a clean observation for the model.
 
-UI 요소는 계측의 UiAutomation으로 읽는다. 이 경로가 제품용 UI_TREE 서비스 구현을 뜻하지 않는다.
-버튼 이름·위치는 실행 시 실제 UI에서 수집하며 고정 클릭 좌표나 실패 시 대체 좌표를 넣지 않는다.
-스크린샷만 사용한 초기 호출에서는 모델 좌표가 버튼을 벗어나 입력 전에 거부했다. 이후 UI 요소 정보도 전달하는 방식으로 변경했다.
+UI elements are read with the instrumentation UiAutomation. This path does not mean a product UI_TREE service is implemented.
+Button names and positions are collected from the live UI at run time; fixed click coordinates and fallback coordinates on failure are not inserted.
+In an early call that used only a screenshot, the model coordinates fell outside the button and were rejected before input. The path was then changed to also pass UI element information.
 
-## 실행
+## Running
 
 ```bash
 bash scripts/build-agent-sdk.sh
-# 키가 이미 설정 앱에 암호화 저장되어 있을 때
+# When the key is already stored encrypted in the settings app
 python3 scripts/run-cloud-tap-demo.py
-# 새 키를 전달할 때: 준비 메시지 뒤 입력하며 터미널에는 표시하지 않는다.
+# When passing a new key: type it after the preparation message; it is not echoed in the terminal.
 python3 scripts/run-cloud-tap-demo.py --key-stdin
 ```
 
-키를 명령행 인자·소스·환경 파일·로그에 쓰지 않는다.
-표준 입력에서 받은 키는 기기의 Agent 전용 cache에 소유 UID/0600으로 잠시 전달하고, 실행기가 읽은 즉시 삭제한다.
-이후 기존 Android Keystore/AES-GCM 저장소에 암호화해 보관한다. 이미지나 모델 프롬프트에 키를 넣지 않는다.
-모델은 현재 카탈로그에서 이미지 지원을 확인한 뒤 설정 앱의 선택 모델로 저장한다.
-모델에게 전달하는 것은 테스트 앱의 화면과 UI 요소 정보다.
+The key is not written to command-line arguments, source, environment files, or logs.
+A key received on standard input is briefly delivered to the device’s Agent-only cache with the owner UID and mode 0600, and the runner deletes it as soon as it has been read.
+It is then encrypted and stored in the existing Android Keystore/AES-GCM store. The key is not placed in images or in the model prompt.
+After the model’s image support is confirmed in the current catalog, it is saved as the settings app’s selected model.
+What is passed to the model is the test app’s screen and UI element information.
 
-빌드는 기존 framework header·SDK·platform 서명을 사용한다. AOSP 원본에는 동기화하지만 전체 시스템 이미지와 빌드 캐시는 재생성하지 않는다.
-업데이트된 시스템 앱 APK는 개발 기기의 `/data/app`에 설치될 수 있으며 기반 시스템 앱과 UID는 유지한다.
+The build uses the existing framework headers, SDK, and platform signature. Changes are synced into the AOSP tree, but the full system image and build cache are not regenerated.
+An updated system-app APK may be installed under `/data/app` on the development device, and the underlying system app and UID are preserved.
 
-## 코드와 근거
+## Code and evidence
 
-- [단일 클릭 추론 클라이언트](../../system_app/src/com/causalityflinger/agent/OpenRouterTapClient.java)
-- [실제 Agent UID의 시연 실행기](../../system_app/tests/src/com/causalityflinger/agent/CloudTapDemo.java)
-- [개발 빌드](../../scripts/build-agent-sdk.sh), [비밀 입력·기기 실행·녹화 도구](../../scripts/run-cloud-tap-demo.py)
-- [모델 좌표·실제 입력·목표 확인 결과](../../artifacts/llm-tap-demo/validation.json)
-- [시연 영상](../../artifacts/llm-tap-demo/demo.mp4)
-- [설정/추론 검증 22개](../../artifacts/llm-tap-demo/device-tests.log), [호스트 테스트 36개](../../artifacts/llm-tap-demo/host-tests.log)
+- [Single-click inference client](../../system_app/src/com/causalityflinger/agent/OpenRouterTapClient.java)
+- [Demonstration runner under the real Agent UID](../../system_app/tests/src/com/causalityflinger/agent/CloudTapDemo.java)
+- [Development build](../../scripts/build-agent-sdk.sh), [secret input, device run, and recording tool](../../scripts/run-cloud-tap-demo.py)
+- [Model coordinates, real input, and goal-check result](../../artifacts/llm-tap-demo/validation.json)
+- [Demonstration video](../../artifacts/llm-tap-demo/demo.mp4)
+- [22 settings and inference checks](../../artifacts/llm-tap-demo/device-tests.log), [36 host tests](../../artifacts/llm-tap-demo/host-tests.log)
 
-기존 Bridge 33개 기기 테스트와 이번 22개 Agent 테스트는 서로 다른 범위다.
-추론 테스트는 모의 네트워크로 잘못된 행동·좌표·응답·HTTP 오류와 capability/권한을 검사하고, 시연은 별도로 실제 OpenRouter를 호출한다.
-최종 성공 호출의 모델/완료 ID·토큰/비용·좌표·Agent UID·실제 입력 수·목표 확인을 결과 JSON에 남긴다.
-해당 usage는 그 호출의 값이며 앞선 개발 중 호출을 합산한 총비용은 아니다.
+The existing 33 Bridge device tests and these 22 Agent tests cover different scopes.
+The inference tests use a mock network to check invalid actions, coordinates, responses, HTTP errors, and capability and permission handling; the demonstration separately calls the real OpenRouter.
+The result JSON records the model and completion ID, tokens and cost, coordinates, Agent UID, real input count, and goal check for the final successful call.
+That usage is the value for that call; it is not a total cost that sums earlier calls made during development.
 
-최종 실행에서는 모델이 이미지 좌표 `(336, 1337)`을 반환했고, 실제 화면 좌표 `(673, 2675)`로 변환해 DOWN/UP 2개를 전달했다.
-추론은 2,339ms였으며 네이티브 대화상자 제목·메시지·패키지를 확인했다.
-클릭 뒤 첫 캡처의 UNAVAILABLE에 대해 캡처만 한 번 재시도했고, 최종 `after_capture=bridge_clean`으로 커서 제외 캡처까지 성공했다.
+In the final run the model returned image coordinates `(336, 1337)`, which were converted to real screen coordinates `(673, 2675)` and delivered as 2 events, DOWN and UP.
+Inference took 2,339 ms, and the native dialog title, message, and package were confirmed.
+For UNAVAILABLE on the first capture after the click, capture alone was retried once, and the final result was `after_capture=bridge_clean`, including a cursor-free capture.
 
-직접 추론 요청 형식은 OpenRouter의 [Chat Completions](https://openrouter.ai/docs/api/api-reference/chat/send-chat-completion-request),
-[이미지 입력](https://openrouter.ai/docs/guides/overview/multimodal/image-understanding),
-[구조화 응답](https://openrouter.ai/docs/guides/features/structured-outputs)을 따른다.
+The direct inference request format follows OpenRouter’s [Chat Completions](https://openrouter.ai/docs/api/api-reference/chat/send-chat-completion-request),
+[image input](https://openrouter.ai/docs/guides/overview/multimodal/image-understanding), and
+[structured responses](https://openrouter.ai/docs/guides/features/structured-outputs).
 
-## 남은 범위
+## Remaining scope
 
-여러 단계 계획·일반 목표 검증·관측 레지스트리·제품용 UI 트리·텍스트 입력·과거 trace 검색·사용자용 실행/중단 화면은 후속 작업이다.
-모델은 Bridge 핸들을 받지 않는다. 이 실행기는 테스트 앱의 단일 탭만 허용한다.
-첫 호출과 녹화 시작 사이의 대기는 30초로 제한하며, 세션이 만료되거나 창/화면 geometry가 달라지면 입력을 거부한다.
-비정상 종료로 남은 Bridge 세션은 최대 180초 동안 새 세션을 막을 수 있다. 실행 중인 세션을 임의로 지우거나 입력을 재생하지 않는다.
-전체 부족한 부분은 [연결 점검](llm-agent-readiness.md), 현재 입력 지원 범위는 [Bridge 가이드](cursor-visualization.md)를 따른다.
+Multi-step planning, general goal verification, an observation registry, a product UI tree, text input, past-trace search, and a user-facing run and stop screen are follow-up work.
+The model does not receive a Bridge handle. This runner allows only a single tap in the test app.
+The wait between the first call and the start of recording is limited to 30 seconds, and input is rejected if the session expires or the window or screen geometry changes.
+A Bridge session left behind by an abnormal exit can block a new session for up to 180 seconds. A running session is not cleared arbitrarily, and input is not replayed.
+The full list of gaps follows the [connectivity review](llm-agent-readiness.md); the current input support range follows the [Bridge guide](cursor-visualization.md).

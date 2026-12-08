@@ -1,5 +1,5 @@
-# Flutter 샘플 문서
+# Flutter sample documentation
 
-- [샘플 소개와 Flutter 참고 자료](../docs/guides/flutter-sample.md)
-- [개발 환경·에뮬레이터·실행 방법](../docs/guides/development.md)
-- [전체 문서](../docs/README.md)
+- [Sample overview and Flutter references](../docs/guides/flutter-sample.md)
+- [Development environment, emulator, and how to run](../docs/guides/development.md)
+- [Full documentation](../docs/README.md)

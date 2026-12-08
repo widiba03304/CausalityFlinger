@@ -1,108 +1,108 @@
-> 이 문서의 명령은 저장소 루트에서 실행합니다. 기존 환경·실행 기록을 옮긴 운영 가이드이며, 새 서비스 인터페이스의 구현 완료를 뜻하지 않습니다.
+> Commands in this document are run from the repository root. This is an operations guide that carries over the existing environment and run records; it does not mean that a new service interface has been fully implemented.
 
-## GUI 및 입력 계층의 입출력 로그
+## Input and output logs of the GUI and input layers
 
-`android-15.0.0_r1` 소스에 `CausalityGUI` 태그로 켜고 끌 수 있는 로그를 추가했습니다.
-20개 계층의 55개 경계를 계측합니다. 전체 경계 목록은 `instrumentation/probes.json`,
-소스 변경은 `instrumentation/patches/`의 5개 저장소별 패치에 있습니다.
+Logs that can be turned on and off with the `CausalityGUI` tag were added to the `android-15.0.0_r1` source.
+55 boundaries across 20 layers are instrumented. The full boundary list is in `instrumentation/probes.json`, and
+the source changes are in the 5 per-repository patches under `instrumentation/patches/`.
 
-| 계층 | 기록하는 경계 및 연결 정보 |
+| Layer | Boundaries and connection information recorded |
 | --- | --- |
-| InputReader | Linux 원시 이벤트 배치(type/code/value), 정규화한 터치·키 이벤트 ID |
-| InputDispatcher | 원시/주입 입력, 실제 대상 PID·창·패키지·좌표, 앱 응답, 포커스·폐기 사유, 분할 이벤트의 부모/자식 ID |
-| InputReceiver | 앱 측 수신·처리 완료, 입력의 실제 GPU 완료·표시 시간 보고 |
-| ViewRoot | 입력 대기·전달·완료, 앱·창·좌표·포커스, 화면 배치/그리기 순회 |
-| View | 실제 View의 터치 처리, 클릭·길게 누르기, resource/class/instance/위치·상태 |
-| InputConnection | 조합·확정·삭제 API의 길이·커서 인자와 실제 반환값. 텍스트 내용은 제외 |
-| TextView | 텍스트 변경 통지의 View ID, 길이와 변경 범위. 텍스트 내용은 제외 |
-| Choreographer | 프레임 콜백 실행과 vsync ID |
-| HWUI | 입력 ID → vsync/Surface 프레임, 그리기 생략 사유, 실제 swap 여부, 비동기 GPU 통계 |
-| Skia | RenderNode 목록의 그리기 |
-| Surface | 화면 버퍼 제출과 프레임 번호 |
-| BufferQueue | 버퍼 제출·획득; 큐 ID와 프레임 번호 |
-| SurfaceControl | 버퍼 설정과 트랜잭션 제출; 버퍼·프레임·트랜잭션 ID |
-| SurfaceFlinger | 트랜잭션·병합 ID, 실제 latch 버퍼, 합성 결정, present fence의 지원·유효·완료 상태 |
-| RenderEngine | 합성할 버퍼 목록과 GPU 작업 제출 결과/fence |
-| WindowManager | 창 크기 재협상과 화면 배치 트랜잭션 |
-| WMShell | 태스크 등장과 정보 변경 |
-| SystemUI | 알림 패널의 터치 전달과 자식 화면 그리기 |
-| Launcher | 홈 화면의 터치 전달과 그리기 |
-| Settings | 설정 홈 및 하위 Activity의 터치 전달 |
+| InputReader | Linux raw event batch (type/code/value), and normalized touch and key event IDs |
+| InputDispatcher | Raw and injected input, real target PID, window, package, and coordinates, app response, focus and drop reasons, and parent/child IDs of a split event |
+| InputReceiver | Reception and processing completion on the app side, and report of the input's real GPU completion and display time |
+| ViewRoot | Input wait, delivery, and completion, app, window, coordinates, and focus, and screen layout/draw traversal |
+| View | Touch handling of the real View, click and long-press, and resource/class/instance/position and state |
+| InputConnection | Length and cursor arguments and the actual return value of composing, committing, and deleting APIs. Text content is excluded |
+| TextView | View ID, length, and change range of a text-change notification. Text content is excluded |
+| Choreographer | Frame-callback execution and vsync ID |
+| HWUI | Input ID → vsync/Surface frame, reason a draw was skipped, whether a real swap occurred, and asynchronous GPU statistics |
+| Skia | Drawing of the RenderNode list |
+| Surface | Screen-buffer submission and frame number |
+| BufferQueue | Buffer submission and acquire; queue ID and frame number |
+| SurfaceControl | Buffer set and transaction submission; buffer, frame, and transaction IDs |
+| SurfaceFlinger | Transaction and merge IDs, the buffer actually latched, the composition decision, and the supported, valid, and completed state of the present fence |
+| RenderEngine | List of buffers to composite, and the GPU work-submission result and fence |
+| WindowManager | Window-size renegotiation and the screen-layout transaction |
+| WMShell | Task appearance and information changes |
+| SystemUI | Touch delivery of the notification panel and drawing of child screens |
+| Launcher | Touch delivery and drawing of the home screen |
+| Settings | Touch delivery of the settings home and child Activities |
 
-각 경계에서 `phase=IN`과 `phase=OUT`을 같은 `span`으로 기록합니다.
-관련 값은 `phase=DATA`에 추가됩니다. 공통 필드는 `schema`, `layer`, `op`,
+At each boundary, `phase=IN` and `phase=OUT` are recorded with the same `span`.
+Related values are added in `phase=DATA`. Common fields are `schema`, `layer`, `op`,
 `mono_ns`, `pid`, `tid`, `id_kind`, `id`, `aux`, `out_known`, `out_id`,
-`result_known`, `result`, `duration_ns`입니다. `id_kind`에 따라 ID의 의미가 달라집니다.
-`result_known=0`은 결과를 명시적으로 기록하지 않은 경로이며 성공으로 해석하지 않습니다.
-Java의 음수 입력 ID와 네이티브의 양수 입력 ID는 같은 32비트 값을 뜻할 수 있습니다.
-분석기는 이 차이를 정규화합니다.
+`result_known`, `result`, and `duration_ns`. The meaning of the ID differs by `id_kind`.
+`result_known=0` is a path that did not explicitly record a result, and it is not interpreted as success.
+A negative input ID in Java and a positive input ID in native can mean the same 32-bit value.
+The analyzer normalizes this difference.
 
-기본값은 로그 꺼짐입니다. 켰을 때는 원시 키 코드와 터치 좌표도 남습니다.
-별도 테스트 에뮬레이터에서 로그를 켜고 보는 명령은 다음과 같습니다.
+The default is logs off. When they are on, raw key codes and touch coordinates are also kept.
+The commands to turn the logs on and view them on the separate test emulator are as follows.
 
 ```bash
 docker exec causality-aosp-trace adb -s emulator-5556 shell setprop log.tag.CausalityGUI D
 docker exec causality-aosp-trace adb -s emulator-5556 logcat -v threadtime -s CausalityGUI:I '*:S'
-# 로그 끄기
+# Turn the logs off
 docker exec causality-aosp-trace adb -s emulator-5556 shell setprop log.tag.CausalityGUI S
 ```
 
-로그를 켠 상태의 시간에는 로그 기록 비용이 포함됩니다. `RenderEngine OUT`은 CPU의
-GPU 작업 제출 경계이고, GPU 완료나 디스플레이 표시 완료를 뜻하지 않습니다.
-GPU 완료 시각은 `HWUI.surfaceStats`의 `gpu_completed_known=1`, 표시 완료 시각은
-`SurfaceFlinger.presentFence`의 `present_time_known=1` 또는 실제
-`InputReceiver.reportTimeline` 보고로 구분합니다. 미지원·pending 값을 완료 시각으로
-해석하지 않습니다. 화면 픽셀 전체는 프레임워크 로그에 기록하지 않습니다.
+Times while the logs are on include the cost of writing the logs. `RenderEngine OUT` is the boundary of GPU
+work submission on the CPU, and it does not mean GPU completion or display-presentation completion.
+GPU completion time is `gpu_completed_known=1` of `HWUI.surfaceStats`, and display-completion time is
+distinguished by `present_time_known=1` of `SurfaceFlinger.presentFence` or a real
+`InputReceiver.reportTimeline` report. Unsupported or pending values are not interpreted as a completion time.
+The full screen pixels are not recorded in the framework log.
 
-### 빌드와 재현 테스트
+### Build and reproduction tests
 
-이미 계측된 현재 소스는 기존 증분 빌드 명령을 그대로 사용합니다. `clean`은 실행하지 않습니다.
+The current source, which is already instrumented, uses the existing incremental build command as-is. `clean` is not run.
 
 ```bash
 bash scripts/start-aosp-build.sh emulator
-# artifacts/aosp-build-status.json이 complete / returncode 0이 된 뒤:
+# After artifacts/aosp-build-status.json is complete / returncode 0:
 bash scripts/start-trace-emulator.sh
-# 최초 한 번, 테스트 앱 빌드
+# Once, the first time: build the test app
 docker run --rm -v "$PWD:/workspaces/CausalityFlinger" -w /workspaces/CausalityFlinger \
   "$(cat aosp-cache/builder-image.txt)" bash scripts/build-trace-probe.sh
-# 호스트에서 실행. 자체 ADB 서버의 emulator-5556만 사용합니다.
+# Run on the host. Only emulator-5556 of its own ADB server is used.
 python3 scripts/test-gui-trace.py
 ```
 
-테스트 에뮬레이터 `causality-aosp-trace`는 Pixel 8 Pro 화면 크기와 밀도를 사용합니다.
-성공한 빌드 이미지를 `aosp-runtime/images/`로 복사한 뒤 읽기 전용으로 연결하고,
-빌드 출력도 읽기 전용으로 연결합니다. 사용자 데이터는 `aosp-runtime/data/`에 분리됩니다.
-빌드 진행 중이거나 소스보다 오래된 이미지이면 시작을 거부합니다.
-실행 중인 기존 Google APIs 에뮬레이터와는 별도입니다.
-코드 재빌드 후에는 `docker stop causality-aosp-trace`로 테스트 에뮬레이터를 멈춘 뒤
-시작 스크립트를 다시 실행해 새 이미지를 복사합니다. 테스트는 소스 해시와 성공한
-빌드 기록을 비교해 이전 이미지에 대한 실행을 거부합니다.
+The test emulator `causality-aosp-trace` uses the Pixel 8 Pro screen size and density.
+A successful build image is copied to `aosp-runtime/images/` and then mounted read-only, and
+the build output is also mounted read-only. User data is separated in `aosp-runtime/data/`.
+Start is refused if a build is in progress or the image is older than the source.
+It is separate from an existing Google APIs emulator that is already running.
+After a code rebuild, stop the test emulator with `docker stop causality-aosp-trace` and
+run the start script again to copy the new image. The test compares the source hash with the successful
+build record and refuses a run against a previous image.
 
-테스트는 장치의 실제 입력 축 범위를 조사하고 `sendevent`로 Linux 입력 장치에
-터치·키를 넣습니다. 별도로 `adb shell input tap/swipe`도 실행해 InputReader를 우회하는
-주입 경로와 실패 결과를 검사합니다. 두 입력 경로를 구분합니다.
-네이티브 View 앱의 화면 카운터 변화, 홈·알림 패널·설정 조작, 각 계층의 IN/OUT 쌍,
-입력 ID의 앱 전달/처리 응답, 입력 → HWUI 프레임, 트랜잭션 및 버퍼 연결을 검사합니다.
-합성 경로를 확실히 실행하기 위해 테스트 동안 해당 AVD에서만 클라이언트 합성을
-강제하고 종료 시 해제합니다. 로그는 테스트 후 꺼집니다.
+The test inspects the device's real input-axis range and injects touch and keys into the Linux input device
+with `sendevent`. Separately, it also runs `adb shell input tap/swipe` and checks the injection path that bypasses InputReader
+and the failure result. The two input paths are distinguished.
+It checks the on-screen counter change of the native View app, home, notification panel, and settings operation, the IN/OUT pair of each layer,
+app delivery and processing response of the input ID, input → HWUI frame, and transaction and buffer linkage.
+To make the composition path run for certain, client composition is forced only on that AVD during the test
+and released at the end. Logs are turned off after the test.
 
-결과는 `artifacts/gui-trace/`에 남습니다.
+Results remain in `artifacts/gui-trace/`.
 
-- `report.json`: 통과 여부, 계층/작업별 IN/OUT 쌍 수, ID 연결, 관측하지 못한 경계
-- `metadata.json`: 실제 빌드 fingerprint, 입력 장치, 화면 카운터, 로그 토글 및 프로세스 상태
-- `logcat.txt`: 분석에 사용한 원본 구조화 로그
-- `layers/*.log`: 20개 계층별로 나눈 원본 로그
-- `image-provenance.json`: 성공한 빌드 기록과 계측 소스 SHA-256
-- `probe.png`, `launcher.png`, `systemui.png`, `settings.png`: 테스트 화면
-- `crash-log.txt`, `emulator.log`: 오류 확인 자료
-- `surfaceflinger.txt`: 실제 합성 서비스의 기능/설정 덤프
-- `pipeline-report.json`: 같은 입력의 성공 swap → 트랜잭션 → latch 버퍼 → RenderEngine 연결
-- `agent-feedback-report.json`: 행동별 입력·렌더링·UI 후조건 및 실패 사례 검사
-- `actions/ACTION_ID/`: 행동별 원본 로그, 전후 PNG/XML/포커스, `feedback.json`
+- `report.json`: pass or fail, IN/OUT pair counts by layer and operation, ID linkage, and boundaries that were not observed
+- `metadata.json`: real build fingerprint, input device, screen counter, log toggle, and process state
+- `logcat.txt`: original structured log used for analysis
+- `layers/*.log`: original logs split into the 20 layers
+- `image-provenance.json`: successful build record and instrumentation source SHA-256
+- `probe.png`, `launcher.png`, `systemui.png`, `settings.png`: test screens
+- `crash-log.txt`, `emulator.log`: material for checking errors
+- `surfaceflinger.txt`: feature and settings dump of the real composition service
+- `pipeline-report.json`: linkage of the same input's successful swap → transaction → latched buffer → RenderEngine
+- `agent-feedback-report.json`: per-action check of input, rendering, UI postconditions, and failure cases
+- `actions/ACTION_ID/`: per-action original log, before/after PNG/XML/focus, and `feedback.json`
 
-캡처를 켜고 끄는 시점에 걸친 미완성 쌍은 별도로 보고하고 통과 수에 포함하지 않습니다.
-한 작업의 실행 로그가 있다는 사실만으로 다른 작업까지 검증했다고 처리하지 않으며,
-실행되지 않은 경계는 `operations_not_observed`에 나열합니다.
+Incomplete pairs that span the moment capture is turned on or off are reported separately and are not included in the pass count.
+The fact that an execution log of one operation exists is not treated as having verified another operation, and
+boundaries that were not executed are listed in `operations_not_observed`.
 
 ```bash
 python3 scripts/analyze-gui-trace.py artifacts/gui-trace/logcat.txt \
@@ -114,132 +114,131 @@ python3 scripts/export-gui-patches.py
 python3 scripts/instrument-gui.py --verify
 ```
 
-수정 전의 깨끗한 **동일 태그**에 다시 적용할 때는 저장소별 패치를 적용하거나
-`python3 scripts/instrument-gui.py`를 한 번 실행합니다. 이 스크립트는 고정된 소스 경로를
-사용하며, 패치 체크섬·기준 Git commit·전체 저장소의 적용 가능 여부를 먼저 검사합니다.
-기존 수정과 충돌하거나 이미 계측된 소스이면 적용을 거부합니다.
-다른 Android 태그나 실물용 빌드에는 해당 버전의 코드에 맞춰 이식·재검증해야 합니다.
+To apply again to the clean **same tag** from before the modification, apply the per-repository patches or
+run `python3 scripts/instrument-gui.py` once. This script uses fixed source paths, and
+it first checks the patch checksum, the baseline Git commit, and whether the whole repository can accept the patch.
+If it conflicts with an existing modification or the source is already instrumented, application is refused.
+A different Android tag or a physical-device build must be ported and reverified against that version's code.
 
-### 1차 GUI 검증 기록
+### First GUI verification record
 
-38개 경계였던 첫 계측 이미지를 별도 에뮬레이터에서 부팅한 뒤 실행 테스트를 통과했습니다.
-이 버전의 원본 기록은 `artifacts/gui-trace-v1/`에 보존했습니다.
-빌드 출력과 홈 캐시의 설정을 유지했으며 `clean`은 실행하지 않았습니다.
+The first instrumented image, which had 38 boundaries, was booted on a separate emulator and then passed the execution test.
+The original record of this version was preserved in `artifacts/gui-trace-v1/`.
+Settings of the build output and the home cache were kept, and `clean` was not run.
 
-| 검사 | 결과 |
+| Check | Result |
 | --- | --- |
-| 계층별 IN/OUT 관측 | 17/17개 계층 |
-| 계측 경계 실행 | 38개 중 37개 |
-| 수집한 로그 | 15,802행, IN/OUT 6,223쌍 |
-| 짝 없는 IN/OUT, 잘못된 시간값 | 모두 0건 |
-| 원시 터치·키 → 앱 → 처리 응답 | 입력 ID 연결 통과 |
-| 실제 화면 카운터 | 시작 0 → 터치 1 → 키 입력 2 |
-| 입력 ID → HWUI vsync ID | 연결 확인 |
-| SurfaceControl → SurfaceFlinger | 트랜잭션 ID 641개 연결 |
-| BufferQueue 제출 → 획득 | 큐 ID/프레임 번호 464개 연결 |
-| 기본 꺼짐 / 다시 끄기 | 두 경우 모두 새 로그 0건 |
-| 시스템 프로세스 재시작 / 충돌 | 모두 0건 |
-| 로그 도우미·분석기 테스트 | 8개 통과 |
+| IN/OUT observed by layer | 17/17 layers |
+| Instrumented boundaries executed | 37 of 38 |
+| Logs collected | 15,802 lines, 6,223 IN/OUT pairs |
+| Unpaired IN/OUT and invalid time values | 0 in both cases |
+| Raw touch and key → app → processing response | Input-ID linkage passed |
+| Real screen counter | Start 0 → touch 1 → key input 2 |
+| Input ID → HWUI vsync ID | Linkage confirmed |
+| SurfaceControl → SurfaceFlinger | 641 transaction IDs linked |
+| BufferQueue submit → acquire | 464 queue ID/frame number links |
+| Default off / turned off again | 0 new logs in both cases |
+| System process restarts / crashes | 0 in both cases |
+| Log helper and analyzer tests | 8 passed |
 
-이 에뮬레이터는 `PresentFences=false`로 보고합니다.
-따라서 `InputReceiver.reportTimeline` 경계는 실행 로그가 없으며 **실제 화면 표시 완료
-시각은 미검증**입니다. 해당 경계가 실행됐다고 처리하거나 CPU 작업 제출 시각을
-표시 완료 시각으로 바꾸어 기록하지 않습니다. 이 제한은 `report.json`과
-`surfaceflinger.txt`에서 확인할 수 있습니다.
+This emulator reports `PresentFences=false`.
+Therefore the `InputReceiver.reportTimeline` boundary has no execution log, and **the real on-screen display completion
+time is unverified**. That boundary is not treated as having executed, and the CPU work-submission time is not
+rewritten and recorded as the display-completion time. This limit can be confirmed in `report.json` and
+`surfaceflinger.txt`.
 
-계측 빌드 후에도 기존 캐시 표본인 네이티브 오브젝트 500개와 Java JAR 100개의
-크기·수정 시각·inode가 모두 유지됐습니다. 기록은
-`artifacts/gui-trace/cache-preservation.json`에 있습니다.
-테스트가 끝난 에뮬레이터는 실행 중이며, 상세 로그는 꺼 둔 상태입니다.
+After the instrumented build, size, mtime, and inode of the existing cache sample of 500 native objects and 100 Java JARs
+were all kept. The record is in
+`artifacts/gui-trace/cache-preservation.json`.
+The emulator whose test finished is running, and detailed logs are left off.
 
-### 에이전트용 단계별 보강
+### Per-step reinforcement for the agent
 
-`instrumentation/pipeline-audit.json`은 입력 생성부터 결과 관찰까지 30단계를 소스와
-대조한 감사표입니다. 소스 검토와 실제 실행 검증을 구분하며, 커널/하드웨어·toolkit별
-가상 요소·실제 표시 완료 등 남은 한계도 단계마다 명시합니다.
+`instrumentation/pipeline-audit.json` is an audit table that compares 30 steps, from input generation through result observation, with the source.
+It distinguishes source review from real execution verification, and it also states remaining limits at each step, such as kernel/hardware, per-toolkit
+virtual elements, and real display completion.
 
-`scripts/gui-agent-feedback.py`는 행동마다 독립적인 `action_id`를 부여하고 같은 기기
-단조 시계의 BEGIN/END 표식과 입력 종류·좌표·디스플레이를 대조합니다. Android 전체에
-action ID를 전달하는 기능은 아니며, 외부 동시 입력을 완전히 배제할 수 없습니다.
-자체 수집기의 동작은 기기별 잠금으로 직렬화하고 모호하거나 누락된 후보를 보고합니다.
+`scripts/gui-agent-feedback.py` assigns an independent `action_id` to each action and compares BEGIN/END markers of the same device
+monotonic clock with the input kind, coordinates, and display. It is not a feature that delivers an action ID through all of Android, and external concurrent input cannot be excluded completely.
+The collector's own operation is serialized with a per-device lock, and ambiguous or missing candidates are reported.
 
 ```bash
 python3 scripts/gui-agent-feedback.py tap --x 672 --y 1496 \
   --expected-package com.example.guitraceprobe --expected-content-desc counter=3
 ```
 
-피드백은 입력 도착·ACK·처리 여부, 그리기 시도, 실제 성공 swap, 전후 화면/접근성 변화,
-포커스 변화와 명시한 UI 후조건을 별개 필드로 제공합니다. text와 content-desc를 함께
-요청하면 같은 패키지의 같은 요소에서 둘 다 일치해야 합니다. 기본 디스플레이만
-관찰하며 다른 디스플레이에 보낸 입력을 기본 화면으로 성공 판정하지 않습니다.
-후속 접근성 트리 두 표본이 같다는 사실은 앱의 백그라운드 작업 완료를 뜻하지 않습니다.
+Feedback provides input arrival, ACK, and whether it was processed, a draw attempt, a real successful swap, before/after screen and accessibility changes,
+focus changes, and the stated UI postcondition as separate fields. If text and content-desc are requested together,
+both must match on the same element of the same package. Only the default display is
+observed, and input sent to another display is not judged successful on the default screen.
+The fact that two subsequent accessibility-tree samples are the same does not mean the app's background work has finished.
 
-테스트 앱의 Apply 버튼은 실제 EditText의 public InputConnection API를 직접 호출해
-조합·확정·삭제를 검사합니다. 실행 중인 소프트 키보드 서비스의 IPC를 검증했다고
-해석하면 안 됩니다. 프레임워크의 View 로그도 super를 호출하지 않는 커스텀 View,
-Compose 가상 요소, WebView DOM, Flutter 위젯의 의미상 타깃을 모두 식별하지는 않습니다.
+The test app's Apply button calls the public InputConnection API of the real EditText directly to
+check composing, committing, and deleting. It must not be interpreted as having verified IPC of a running soft-keyboard service.
+The framework's View log also does not identify every semantic target of a custom View that does not call super,
+a Compose virtual element, the WebView DOM, or a Flutter widget.
 
 
-### 2차 실제 검증 결과: 에이전트 피드백
+### Second real verification result: agent feedback
 
-2026-11-23 실행에서 AOSP 빌드와 실행 검증을 통과했습니다.
-20/20개 계층, 55개 경계 중 53개에서 43,167행과 IN/OUT 14,187쌍을 수집했습니다.
-짝 없는 IN/OUT과 잘못된 시간값은 0건입니다. 도우미·분석기 검사 27개와
-행동별 검사 12개가 통과했고 시스템 프로세스 재시작·충돌은 0건입니다.
+The 2026-11-23 run passed the AOSP build and execution verification.
+It collected 43,167 lines and 14,187 IN/OUT pairs from 53 of 55 boundaries, across 20/20 layers.
+Unpaired IN/OUT and invalid time values are 0. 27 helper and analyzer checks and
+12 per-action checks passed, and system process restarts and crashes are 0.
 
-동일 입력 15개를 앱 수신/응답 → HWUI 성공 swap → SurfaceControl/SF 트랜잭션 →
-실제 latch 버퍼 → 해당 합성의 RenderEngine 입력까지 연결했습니다.
-이 15개는 앱 버퍼 acquire/GPU 통계 시각도 확인됐습니다. 실제 디스플레이 완료는
-`PresentFences=false`여서 확인하지 못했습니다. 두 완료 개념은 별도로 보고합니다.
+Fifteen identical inputs were linked from app reception/response → HWUI successful swap → SurfaceControl/SF transaction →
+the buffer actually latched → the RenderEngine input of that composition.
+These 15 also confirmed app-buffer acquire and GPU-statistics times. Real display completion could not be
+confirmed because `PresentFences=false`. The two completion concepts are reported separately.
 
-다음 표의 관측 여부는 각 경계의 실행 근거이며, 모든 조건·모든 오류 분기 또는
-모든 경계가 동일한 터치 한 번에서 실행됐다는 뜻은 아닙니다.
-동일 입력 연결은 `pipeline-report.json`, 행동별 결과는 `agent-feedback-report.json`,
-아래 30단계의 결과는 `step-by-step-report.json`에 있습니다.
+Whether each boundary in the following table was observed is the execution evidence of that boundary, and it does not mean that every condition, every error branch, or
+every boundary ran on the same single touch.
+Same-input linkage is in `pipeline-report.json`, per-action results are in `agent-feedback-report.json`, and
+the results of the 30 steps below are in `step-by-step-report.json`.
 
-| 순서 | 점검한 단계 | 이번 실행 근거 |
+| Order | Step checked | Evidence from this run |
 | --- | --- | --- |
-| 1 | 에이전트 명령과 관찰 구간 | 실행 확인 |
-| 2 | ADB/API 입력 주입 | 로그 발생 확인 |
-| 3 | 물리 센서·커널 입력과 evdev 진입 | 가상 evdev 경계 확인; 실물 센서·IRQ 미계측 |
-| 4 | InputReader 원시 배치와 정규화 | 로그 발생 확인 |
-| 5 | 정책 처리·폐기 | 로그 발생 확인 |
-| 6 | 여러 대상에 대한 포인터 분할과 ID 변경 | 소스·빌드 확인; 이번 실행 미관측 |
-| 7 | 입력 대상 창의 실제 포커스 | 로그 발생 확인 |
-| 8 | 선택한 채널과 대상에 실제 발행 | 로그 발생 확인 |
-| 9 | 앱 채널 수신·처리 완료 응답 | 로그 발생 확인 |
-| 10 | ViewRoot 입력 대기·전달 | 로그 발생 확인 |
-| 11 | 실제 base View 터치 대상 | 로그 발생 확인 |
-| 12 | 클릭·롱클릭의 의미 경계 | 로그 발생 확인 |
-| 13 | 텍스트 입력·조합·삭제 | public API 직접 호출 확인; 실제 IME 서비스 IPC 미검증 |
-| 14 | TextView 내용 변경 통지 | 로그 발생 확인 |
-| 15 | UI 관찰과 접근성 의미 상태 | 실행 확인 |
-| 16 | 창·태스크 및 시스템 앱 분기 | 로그 발생 확인 |
-| 17 | 화면 갱신 순회와 프레임 스케줄링 | 로그 발생 확인 |
-| 18 | HWUI 상태 동기화·그리기 가능 여부 | 로그 발생 확인 |
-| 19 | HWUI·Skia 실제 그리기 | 로그 발생 확인 |
-| 20 | swap/queue CPU 제출 결과 | 로그 발생 확인 |
-| 21 | Surface와 BufferQueue 생산·소비 | 로그 발생 확인 |
-| 22 | SurfaceControl 버퍼 설정과 트랜잭션 | 로그 발생 확인 |
-| 23 | SurfaceFlinger 트랜잭션 수신 | 로그 발생 확인 |
-| 24 | SurfaceFlinger 실제 latch 선택 | 로그 발생 확인 |
-| 25 | SurfaceFlinger commit 및 CPU 합성 | 로그 발생 확인 |
-| 26 | RenderEngine GPU 작업 제출 | 로그 발생 확인 |
-| 27 | HWUI SurfaceStats GPU/acquire 콜백 | 비동기 GPU/acquire 통계 시각 확인 |
-| 28 | 입력 지연 timeline 보고 | 환경 미지원으로 미관측 |
-| 29 | HWC present fence 관측 | 지원 여부·fence 상태 확인; 실제 표시 완료 시각 미지원 |
-| 30 | 스크린샷·후조건으로 자동화 결과 검증 | 실행 확인 |
+| 1 | Agent command and observation interval | Execution confirmed |
+| 2 | ADB/API input injection | Log occurrence confirmed |
+| 3 | Physical sensor and kernel input, and evdev entry | Virtual evdev boundary confirmed; physical sensor and IRQ not instrumented |
+| 4 | InputReader raw batch and normalization | Log occurrence confirmed |
+| 5 | Policy handling and drop | Log occurrence confirmed |
+| 6 | Pointer split to several targets and ID change | Source and build confirmed; not observed in this run |
+| 7 | Real focus of the input-target window | Log occurrence confirmed |
+| 8 | Actual publication on the selected channel and target | Log occurrence confirmed |
+| 9 | App-channel reception and processing-completion response | Log occurrence confirmed |
+| 10 | ViewRoot input wait and delivery | Log occurrence confirmed |
+| 11 | Real base View touch target | Log occurrence confirmed |
+| 12 | Semantic boundary of click and long-click | Log occurrence confirmed |
+| 13 | Text input, composing, and deletion | Direct public-API call confirmed; real IME service IPC not verified |
+| 14 | TextView content-change notification | Log occurrence confirmed |
+| 15 | UI observation and accessibility semantic state | Execution confirmed |
+| 16 | Window, task, and system-app branches | Log occurrence confirmed |
+| 17 | Screen-update traversal and frame scheduling | Log occurrence confirmed |
+| 18 | HWUI state synchronization and whether drawing is possible | Log occurrence confirmed |
+| 19 | HWUI and Skia real drawing | Log occurrence confirmed |
+| 20 | swap/queue CPU submission result | Log occurrence confirmed |
+| 21 | Surface and BufferQueue production and consumption | Log occurrence confirmed |
+| 22 | SurfaceControl buffer set and transaction | Log occurrence confirmed |
+| 23 | SurfaceFlinger transaction reception | Log occurrence confirmed |
+| 24 | SurfaceFlinger real latch selection | Log occurrence confirmed |
+| 25 | SurfaceFlinger commit and CPU composition | Log occurrence confirmed |
+| 26 | RenderEngine GPU work submission | Log occurrence confirmed |
+| 27 | HWUI SurfaceStats GPU/acquire callback | Asynchronous GPU/acquire statistics time confirmed |
+| 28 | Input-latency timeline report | Not observed because the environment does not support it |
+| 29 | HWC present-fence observation | Support and fence state confirmed; real display-completion time unsupported |
+| 30 | Automation-result verification by screenshot and postcondition | Execution confirmed |
 
-대화상자 열기/닫기에서는 실제 포커스 변경과 기대한 UI 상태를 함께 확인했습니다.
-입력이 처리되고 버퍼가 제출돼도 잘못된 UI 후조건은 `false`, 존재하지 않는
-디스플레이의 입력은 미도달/실패로 보고했습니다. 여러 창에 걸친 포인터 분할은
-부모/자식 ID 계측과 분석기 검사를 추가했지만 이번 단일 포인터 실행에서는
-해당 C++ 분기가 호출되지 않았습니다.
+Opening and closing a dialog confirmed the real focus change together with the expected UI state.
+Even when input was processed and a buffer was submitted, a wrong UI postcondition was reported as `false`, and input for a display that
+does not exist was reported as not reached / failed. Pointer split across several windows
+added parent/child ID instrumentation and an analyzer check, but in this single-pointer run
+that C++ branch was not called.
 
-네이티브 오브젝트 500개와 Java JAR 100개 캐시 표본은 새 빌드·실행 이후에도
-크기·수정 시각·inode가 모두 유지됐고 빌드 환경 설정도 같습니다.
-새 이미지와 현재 소스 해시가 일치하며, 테스트 에뮬레이터의 빌드 출력은 읽기 전용입니다.
-상세 로그는 테스트 후 꺼 둡니다.
+The cache sample of 500 native objects and 100 Java JARs kept size, mtime, and inode
+after the new build and run, and the build environment settings are the same.
+The new image matches the current source hash, and the test emulator's build output is read-only.
+Detailed logs are left off after the test.
 
 ```bash
 python3 scripts/report-gui-audit.py

@@ -1,31 +1,30 @@
 # Rico: A Mobile App Dataset for Building Data-Driven Design Applications
 
-- 원문: [논문 본문](https://ranjithakumar.net/resources/rico.pdf)
-- 읽은 판본: UIST 2017 출판 논문
-- 분류: 화면·View Hierarchy·탐색 궤적 코퍼스
-- 정리일: 2026-12-06
+- Source: [paper](https://ranjithakumar.net/resources/rico.pdf)
+- Version read: UIST 2017 published paper
+- Category: corpus of screens, view hierarchies, and exploration trajectories
+- Compiled: 2026-12-06
 
 ## Summary
 
-Android 앱의 시각적·구조적 UI를 대규모로 수집한 설계 데이터셋이다. 논문 기준 9,772개 앱, 27개 범주, 72,219개 고유 화면과 10,811개 사람 탐색 궤적을 제공한다. 자연어 지시를 수행하는 에이전트의 성공률 벤치마크보다는 후속 GUI 이해·grounding 연구의 기반 데이터다.
+A design dataset that collects the visual and structural UI of Android apps at large scale. By the paper's figures it provides 9,772 apps, 27 categories, 72,219 unique screens, and 10,811 human exploration trajectories. It is foundation data for later GUI understanding and grounding research, rather than a success-rate benchmark for agents that carry out natural-language instructions.
 
 ## Motivation
 
-UI 설계 연구가 소수 예제와 수작업 분석에 머물러 있었다. 실제 앱의 다양한 화면을 탐색 가능하고 기계가 처리할 수 있는 데이터로 만들어 디자인 검색·레이아웃 학습을 지원하려 한다.
+UI design research had remained limited to a few examples and to manual analysis. The aim is to turn the diverse screens of real apps into data that can be browsed and processed by machines, in support of design search and layout learning.
 
 ## Problem
 
-로그인, 폼 입력, 앱별 콘텐츠 때문에 자동 탐색만으로는 앱의 깊은 화면에 접근하기 어렵다. 반대로 사람만 이용하면 수집 비용이 크고 탐색 범위가 불균일하다.
+Logins, form entry, and per-app content make it hard for automatic exploration alone to reach an app's deeper screens. Relying on people alone, in turn, makes collection expensive and the range of exploration uneven.
 
 ## Challenges
 
-동적 콘텐츠와 스크롤로 생기는 유사 화면을 중복 제거해야 한다. 화면 이미지뿐 아니라 UI 계층, 상호작용, 화면 전이의 관계를 함께 보존해야 하며, 개인 계정과 앱별 예외도 처리해야 한다.
+Near-duplicate screens produced by dynamic content and scrolling must be removed. The screen image must be preserved together with the UI hierarchy, the interactions, and the screen transitions, and personal accounts and per-app exceptions must be handled.
 
 ## Solutions
 
-사람의 탐색을 재생해 초기 장벽을 넘은 뒤 자동 탐색으로 분기를 확장한다. 스크린샷, 보강된 View Hierarchy, 제스처와 애니메이션 정보를 수집하고 resource-id 등의 구조적 단서로 화면을 통합한다. 텍스트·비텍스트 영역으로 단순화한 레이아웃 이미지의 autoencoder 표현을 학습해 시각적 검색을 시연한다. 본 프로젝트에서는 screenshot과 계층 정보의 보완 관계 및 화면 동일성 판정의 선행 연구로 사용할 수 있다.
+Human exploration is replayed to get past the initial barrier, and automatic exploration then expands the branches. Screenshots, an augmented view hierarchy, and gesture and animation information are collected, and screens are merged using structural cues such as resource-id. An autoencoder representation of layout images, simplified into text and non-text regions, is trained to demonstrate visual search. In this project it can serve as prior work on the complementary relationship between screenshots and hierarchy information, and on judging whether two screens are the same.
 
 ## Evaluation
 
-§3–5의 수집·커버리지·검색 실험을 검토했다. 화면 쌍 1,044개/12개 앱의 중복 판정에서 false positive 6%, false negative 3%를 보고한다. 10개 앱의 커버리지 실험에서 혼합 탐색은 사람 단독보다 약 40% 더 많은 UI를 확보했다. 이는 task success가 아니라 수집 커버리지다. 현재 배포 사이트의 약 66K 화면/9.3K 앱 표기와 논문의 원래 규모를 혼용하지 않아야 한다. 과거 앱 버전의 정적 코퍼스이므로 현재 앱 실행 성능을 직접 측정할 수 없다.
-
+The collection, coverage, and retrieval experiments in Sections 3–5 were reviewed. On duplicate judgment over 1,044 screen pairs from 12 apps, it reports a false-positive rate of 6% and a false-negative rate of 3%. In a coverage experiment on 10 apps, mixed exploration secured about 40% more UI than humans alone. That figure is collection coverage, not task success. The current distribution site's labeling of about 66K screens and 9.3K apps must not be mixed with the paper's original scale. Because this is a static corpus of past app versions, current app execution performance cannot be measured directly from it.

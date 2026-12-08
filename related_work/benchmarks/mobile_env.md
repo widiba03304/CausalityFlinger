@@ -1,31 +1,30 @@
 # Mobile-Env: Building Qualified Evaluation Benchmarks for LLM-GUI Interaction
 
-- 원문: [논문 본문](https://arxiv.org/html/2305.08144v4)
-- 읽은 판본: arXiv:2305.08144v4, 2024-06-13
-- 분류: Android 평가 툴킷·고정 웹 콘텐츠 재생
-- 정리일: 2026-12-06
+- Source: [paper](https://arxiv.org/html/2305.08144v4)
+- Version read: arXiv:2305.08144v4, 2024-06-13
+- Category: Android evaluation toolkit and replay of fixed web content
+- Compiled: 2026-12-06
 
 ## Summary
 
-실제 Android 앱을 호스팅하고 결과 상태, 중간 보상, 실행 중 추가 지시를 평가할 수 있는 툴킷이다. 공개 인터넷 과제 74개와 웹 리소스를 고정한 WikiHow 과제 150개를 제공한다.
+A toolkit that hosts real Android apps and can evaluate outcome state, intermediate reward, and extra instructions issued during execution. It provides 74 tasks that depend on the public internet and 150 WikiHow tasks whose web resources are frozen.
 
 ## Motivation
 
-정답 궤적과 다른 경로도 성공일 수 있고, 실시간 서버 콘텐츠가 변하면 같은 지시의 난도가 달라진다. 신뢰할 수 있는 결과 판정과 재현 가능한 실행 조건을 함께 확보하려 한다.
+A path that differs from the gold trajectory can still be a success, and if live server content changes, the difficulty of the same instruction changes. The aim is to secure a trustworthy outcome judgment together with reproducible execution conditions.
 
 ## Problem
 
-공개 앱의 온라인 의존성을 통제하고 여러 종류의 시스템 신호로 목표 상태를 판정해야 한다. 사용자 의도가 실행 중 구체화되는 다중 지시 상황도 지원해야 한다.
+The online dependencies of public apps must be controlled, and the goal state must be judged from several kinds of system signals. Multi-instruction settings, in which the user's intent is made concrete during execution, must also be supported.
 
 ## Challenges
 
-앱 certificate pinning은 리소스 재생을 방해한다. 로그 하나나 최종 화면 하나로는 모든 목표를 판정하기 어렵고, 평가를 위해 앱 상태를 바꾸면 실행 자체를 오염시킨다.
+App certificate pinning interferes with resource replay. A single log, or a single final screen, cannot judge every goal, and changing app state for the sake of evaluation contaminates the execution itself.
 
 ## Solutions
 
-AndroidEnv 계열 인터페이스에 screenshot/VH XML과 TOUCH/LIFT/TEXT 및 사용자 응답 행동을 제공한다. task protobuf에서 초기화·신호·보상을 선언한다. 화면 텍스트, VH, 시스템 로그, 응답 신호를 AND/OR/순서 조건으로 조합하고 listener 방식으로 중간 상태를 감시한다. WikiHow 107,448개 페이지/856,045개 리소스를 재생한다. 프로젝트의 관측 신호와 평가기 전용 신호를 나누는 데 유용하다.
+On an AndroidEnv-family interface it provides screenshot and VH XML, TOUCH, LIFT, and TEXT, and a user-response action. Initialization, signals, and rewards are declared in a task protobuf. Screen text, the VH, system logs, and response signals are combined with AND, OR, and ordering conditions, and intermediate state is watched in a listener style. It replays 107,448 WikiHow pages and 856,045 resources. The toolkit is useful for separating this project's observation signals from signals reserved for the evaluator.
 
 ## Evaluation
 
-§3–5를 검토했다. 텍스트 에이전트는 VH를 HTML로 변환해 받고 VLM은 screenshot/SoM을 받는다. 공개 과제 SR은 GPT-4 43.24%, LLaMA-3-70B 40.54%, GPT-4V 3.04%다. 고정 WikiHow 전체에서는 LLaMA-3-70B 47.33%; VLM용 40개 부분집합에서 GPT-4V+SoM+예시 2개는 10.00%다. 동일한 평가 집합의 수치로 혼용하면 안 된다. 고정 콘텐츠의 통제성과 실제 인터넷의 변동성은 서로 다른 조건이며, 당시 VLM 결과를 현재 모델 수준으로 일반화할 수 없다.
-
+Sections 3–5 were reviewed. The text agent receives the VH converted to HTML, and the VLM receives a screenshot or SoM. Success rate on the public tasks is 43.24% for GPT-4, 40.54% for LLaMA-3-70B, and 3.04% for GPT-4V. On the full frozen WikiHow set, LLaMA-3-70B reaches 47.33%; on a 40-task subset for VLMs, GPT-4V with SoM and two examples reaches 10.00%. These figures must not be mixed as if they came from the same evaluation set. Controllability from frozen content and variability of the live internet are different conditions, and the VLM results from that period cannot be generalized to the level of current models.

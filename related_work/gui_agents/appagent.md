@@ -1,31 +1,30 @@
 # AppAgent: Multimodal Agents as Smartphone Users
 
-- 원문: [논문 본문](https://arxiv.org/html/2312.13771v3)
-- 읽은 판본: arXiv:2312.13771v3
-- 분류: screenshot+XML 식별·탐색 문서
-- 정리일: 2026-12-06
+- Source: [full paper](https://arxiv.org/html/2312.13771v3)
+- Version read: arXiv:2312.13771v3
+- Category: screenshot+XML identification·exploration documents
+- Compiled: 2026-12-06
 
 ## Summary
 
-앱을 직접 탐색하거나 사람 시연을 관찰해 UI 요소의 기능 문서를 만든 뒤 그 문서를 참고해 지시를 수행하는 GPT-4 기반 시스템이다.
+A GPT-4-based system that builds a document of what each UI element does, either by exploring the app itself or by watching a human demonstration, and then carries out instructions with reference to that document.
 
 ## Motivation
 
-일반 VLM이 화면을 이해해도 앱마다 다른 사용 절차와 요소의 실제 효과를 알기 어렵다. 별도 앱 API 없이 경험으로 사용법을 획득하려 한다.
+Even when a general vision-language model understands the screen, the procedures differ from app to app, and the actual effect of an element is hard to know. The aim is to acquire how to use an app from experience, without a separate app API.
 
 ## Problem
 
-과거 상호작용에서 요소별 기능을 축적하고 현재 화면에 맞는 설명을 제공해 안정적인 행동으로 연결해야 한다.
+Functions of individual elements must be accumulated from past interaction, and a description matched to the current screen must be supplied so that it leads to stable actions.
 
 ## Challenges
 
-VLM의 정확한 좌표 출력이 어렵고 무관한 화면을 무작위로 탐색하면 비용이 커진다. 이미지 편집처럼 성공의 의미가 주관적인 업무도 존재한다.
+Accurate coordinate output from a vision-language model is difficult, and exploring unrelated screens at random raises the cost. Tasks also exist, such as image editing, for which the meaning of success is subjective.
 
 ## Solutions
 
-환경은 screenshot과 interactive element XML을 받아 식별자를 만들고 화면에 표시한다. 따라서 raw screenshot-only 조건과 구별해야 한다. 탭·long press·swipe·text 등의 함수를 사용한다. 행동 전후 화면에서 효과를 문서화하고 deployment에서는 관측·추론·행동·이력 요약을 반복한다. 사람 시연은 탐색 범위를 핵심 기능으로 제한한다.
+The environment receives a screenshot and the XML of interactive elements, creates identifiers, and displays them on the screen. It must therefore be distinguished from a raw screenshot-only condition. Functions such as tap, long press, swipe, and text entry are used. The effect is documented from the screens before and after an action, and at deployment the loop of observation, reasoning, action, and a summary of the history is repeated. A human demonstration limits the range of exploration to the core functions.
 
 ## Evaluation
 
-§3–4를 검토했다. 총 10개 앱을 다루지만 정량 SR은 Lightroom을 제외한 9개 앱의 45개 task에 대해 보고한다. 탐색은 최대 40단계, 실행 평가는 10단계다. 단순 action space와 자동/시연 문서를 단계적으로 비교해 이득을 확인한다. Lightroom은 5개 이미지의 주관적 품질 순위로 따로 평가하며 SR과 합쳐서는 안 된다. 후속 벤치마크의 AppAgent 재현이 사전 탐색을 생략하는 경우 원래 시스템과 입력 정보가 달라진다.
-
+§3–4 were reviewed. The work covers 10 apps in total, but the quantitative success rate is reported for 45 tasks on the 9 apps excluding Lightroom. Exploration is at most 40 steps, and the execution evaluation is 10 steps. Gains are checked by comparing, in stages, a simple action space against documents built automatically and documents built from demonstration. Lightroom is evaluated separately by a subjective quality ranking of 5 images, and that ranking must not be combined with the success rate. When a later benchmark's reproduction of AppAgent leaves out the prior exploration, the input information differs from that of the original system.

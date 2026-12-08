@@ -1,93 +1,93 @@
-# Pixel Mali OpenCL 백엔드
+# Pixel Mali OpenCL backend
 
-상태: 연산 검증은 통과했지만 모델 결정에 약 73–77초가 걸렸고 전체 GUI 작업은 시간 안에 완료하지 못했다. 사용자 지정에 따라 현재 기본 경로는 [Gemma 4 E2B IT / 공식 LiteRT-LM](on-device-gemma4.md)이다. 이 문서는 보존한 커스텀 llama.cpp 구현의 기록이다.
+Status: arithmetic validation passed, but a model decision took about 73–77 seconds and the full GUI task did not finish in time. By user choice, the current default path is [Gemma 4 E2B IT / official LiteRT-LM](on-device-gemma4.md). This document is the record of the preserved custom llama.cpp implementation.
 
-[문서 목록](../README.md) · [온디바이스 모델 설치](on-device-llama.md) · [추론 계약](../interfaces/inference.md)
+[Document index](../README.md) · [On-device model installation](on-device-llama.md) · [Inference contract](../interfaces/inference.md)
 
-## 구현 범위
+## Implementation scope
 
-현재 llama.cpp 고정 revision의 upstream OpenCL 코드는 Adreno/Intel GPU를 대상으로 한다.
-Pixel 8 Pro의 Mali-G715에는 프로젝트의 `CausalityMaliOpenCL` ggml accelerator를 연결한다.
-GPU API는 실제 기기의 공개 `libOpenCL.so`이며 CPU OpenCL 장치를 선택하지 않는다.
-`CL_DEVICE_TYPE_GPU`로 얻은 Mali 장치에서 실제 커널을 실행하고 결과를 사용한다.
+Upstream OpenCL code in the pinned llama.cpp revision targets Adreno and Intel GPUs.
+On the Pixel 8 Pro’s Mali-G715, the project’s `CausalityMaliOpenCL` ggml accelerator is attached.
+The GPU API is the real device’s public `libOpenCL.so`; a CPU OpenCL device is not selected.
+Real kernels run on the Mali device obtained with `CL_DEVICE_TYPE_GPU`, and their results are used.
 
-- GPU: Q8_0/F16/F32의 정적 모델 행렬곱. Q/K/V projection, attention output projection, FFN gate/up/down, 최종 logits projection.
-- CPU: 동적 attention/KV 연산, 정규화, RoPE, 활성화, 토큰화·샘플링, JSON 검증.
-- GPU 초기화/계산 실패 때 전체 추론을 CPU로 바꾸지 않는다. 현재 요청에 실제 GPU 행렬 계산이 없으면 OPENCL_NOT_USED로 실패한다.
-- 접근성 텍스트 모델이며 스크린샷/VLM/NPU 기능은 포함하지 않는다.
+- GPU: static model matrix multiplies for Q8_0, F16, and F32. Q/K/V projection, attention output projection, FFN gate/up/down, and the final logits projection.
+- CPU: dynamic attention and KV ops, normalization, RoPE, activation, tokenization and sampling, and JSON validation.
+- On GPU initialization or compute failure, the whole inference is not switched to CPU. If the current request has no real GPU matrix compute, it fails with OPENCL_NOT_USED.
+- This is an accessibility text model; screenshot, VLM, and NPU features are not included.
 
-이 구현은 전체 연산을 GPU에 상주시킨 fused backend가 아니다. CPU/GPU 사이 활성화 전송과 동기화 비용이 있고,
-OpenCL을 사용했다는 사실만으로 기존 CPU 경로보다 빠르다고 주장하지 않는다. 실측은 아래 보고서에 기록한다.
+This implementation is not a fused backend that keeps every op resident on the GPU. Activation transfer and synchronization between CPU and GPU have a cost,
+and using OpenCL is not by itself a claim that the path is faster than the existing CPU path. Measurements are recorded in the reports below.
 
-## ggml 연결
+## ggml integration
 
-[네이티브 구현](../../system_app/native/mali_opencl.cpp)은 ggml backend API v3의 ACCEL 장치로 등록한다.
-llama.cpp는 이 장치를 CPU보다 먼저 초기화하고 지원되는 행렬 연산을 여기에 배치한다.
-모델의 원본 GGUF는 mmap/표준 host layout을 유지한다. `n_gpu_layers=0`은 이 원본 메모리 배치를 위한 설정이며,
-실제 행렬 실행은 등록된 accelerator의 graph_compute에서 OpenCL로 수행한다. GPU 실행 여부는 레이어 설정값 대신 커널 카운터/시간으로 검증한다.
-CPU repack buffer는 사용하지 않아 GGUF Q8_0 block(half scale + int8 32개)의 표준 배치를 유지한다.
+The [native implementation](../../system_app/native/mali_opencl.cpp) registers as an ACCEL device in ggml backend API v3.
+llama.cpp initializes this device before the CPU and places supported matrix ops on it.
+The model’s original GGUF keeps mmap and the standard host layout. `n_gpu_layers=0` is the setting for that original memory placement;
+actual matrix execution is performed with OpenCL in the registered accelerator’s graph_compute. Whether the GPU ran is checked with kernel counters and time, not with the layer setting.
+A CPU repack buffer is not used, so the standard layout of a GGUF Q8_0 block (half scale + 32 int8 values) is preserved.
 
-GPU 가중치는 텐서별로 한 번 업로드하고 작업 내 후속 토큰/요청에서 캐시한다.
-입력·출력 scratch buffer도 크기가 충분하면 재사용한다. 큰 행렬은 16×16 tile, Q8 matvec는 8행 단위 작업 그룹을 사용한다.
-동적 KV view는 전체 stride 범위를 매번 업로드하는 비용을 피하도록 CPU에 배치한다.
-빈 그래프 노드와 COMPUTE flag가 없는 노드는 실행하지 않는다.
-네이티브/NDK/AOSP 캐시는 삭제하지 않는다. 모델 파일도 다시 내려받을 필요가 없다.
+GPU weights are uploaded once per tensor and cached for later tokens and requests in the same task.
+Input and output scratch buffers are reused when they are large enough. Large matrices use 16×16 tiles, and Q8 matvec uses work groups of 8 rows.
+Dynamic KV views are placed on the CPU to avoid uploading the full stride range on every call.
+Empty graph nodes and nodes without the COMPUTE flag are not executed.
+Native, NDK, and AOSP caches are not deleted. The model file does not need to be downloaded again.
 
-## 권한과 프로세스
+## Permissions and process
 
-일반 `isolated_app`은 AOSP 정책상 GPU 접근이 금지된다. 현재 AOSP 16 이미지의
-`OnDeviceSandboxedInferenceService` 바인딩 action을 앱 비공개 명시적 서비스 Intent에 넣어
-`isolated_compute_app` 도메인으로 실행한다. AIDL은 프로젝트의 ILocalLlama이며 플랫폼 ODIS Binder 계약을 구현한 서비스라고 주장하지 않는다.
-OnDeviceIntelligenceManager의 시스템 서비스/기본 provider 설정은 바꾸지 않는다.
+An ordinary `isolated_app` is forbidden from GPU access by AOSP policy. The current AOSP 16 image’s
+`OnDeviceSandboxedInferenceService` binding action is placed on the app-private explicit service Intent so the service
+runs in the `isolated_compute_app` domain. The AIDL is the project’s ILocalLlama; this is not a claim that the service implements the platform ODIS Binder contract.
+OnDeviceIntelligenceManager’s system service and default provider settings are not changed.
 
-실기기에서 격리 UID, `u:r:isolated_compute_app:…` 도메인과 INTERNET/AUTOMATE_UI 권한 부재를 검사한다.
-서비스는 exported=false이며 원래 앱 UID만 수락한다. GPU 모델 프로세스가 키·GUI 입력 권한을 갖지 않는다.
-SELinux 허용 규칙 추가, permissive 전환, root 추론, vendor 드라이버 복사는 하지 않는다.
-기존 vendor public library 목록에 있는 libOpenCL.so를 manifest의 uses-native-library로 선언해 로드한다.
+On the device, the check covers the isolated UID, the `u:r:isolated_compute_app:…` domain, and the absence of INTERNET and AUTOMATE_UI permissions.
+The service is exported=false and accepts only the original app UID. The GPU model process does not hold key or GUI input permissions.
+No SELinux allow rule is added, permissive mode is not enabled, inference is not run as root, and vendor drivers are not copied.
+`libOpenCL.so`, which is already on the vendor public library list, is declared in the manifest’s uses-native-library and loaded from there.
 
-## 인터페이스·측정값
+## Interface and measurements
 
-ILocalLlama.capabilities()에는 `compute_engine=OpenCL`, `opencl_required=true`, `cpu_auxiliary_ops=true`,
-실제 UID/권한/SELinux domain이 포함된다.
-개발용 openclProbe()는 같은 격리 서비스에서 GPU 장치를 열고 행렬 정확도·캐시·빈 그래프 검사를 한다.
-동시 활성 요청이 있으면 BUSY를 반환한다.
+ILocalLlama.capabilities() includes `compute_engine=OpenCL`, `opencl_required=true`, `cpu_auxiliary_ops=true`,
+and the real UID, permissions, and SELinux domain.
+The development openclProbe() opens the GPU device in the same isolated service and checks matrix accuracy, the cache, and the empty-graph case.
+If another request is already active, it returns BUSY.
 
-실제 모델 응답 영수증에는 다음 값을 남긴다. 프롬프트·모델 내부 비교 문구·토큰 원문은 기록하지 않는다.
+The real model-response receipt records the following values. The prompt, the model’s internal comparison text, and raw tokens are not recorded.
 
-| 필드 | 의미 |
+| Field | Meaning |
 | --- | --- |
-| runtime.gpu_matmul_calls_this_inference | 현재 모델 판단에서 실행한 GPU 행렬곱 수, 0이면 실행 실패 |
-| runtime.compute.gpu_matmul_calls | 작업 내 누적 실제 OpenCL 커널 실행 수 |
-| gpu_q8_matmul_calls | 실제 Q8 모델 행렬곱 수 |
-| gpu_kernel_time_ns | OpenCL profiling event의 START/END로 측정한 누적 GPU 실행 시간 |
-| gpu_uploaded_bytes | 가중치·활성화 전송 누적 크기 |
-| gpu_weight_cache_hits | 이미 올린 가중치의 재사용 횟수 |
-| gpu_cached_weight_bytes | 현재 작업의 캐시된 GPU 가중치 크기 |
+| runtime.gpu_matmul_calls_this_inference | Number of GPU matrix multiplies executed for the current model decision; 0 means execution failed |
+| runtime.compute.gpu_matmul_calls | Cumulative count of real OpenCL kernel executions in the task |
+| gpu_q8_matmul_calls | Number of real Q8 model matrix multiplies |
+| gpu_kernel_time_ns | Cumulative GPU execution time measured from OpenCL profiling event START/END |
+| gpu_uploaded_bytes | Cumulative size of weight and activation transfers |
+| gpu_weight_cache_hits | Number of reuses of weights already uploaded |
+| gpu_cached_weight_bytes | Size of GPU weights cached for the current task |
 
-`CausalityOpenCL` 진단 로그에는 계산 횟수·GPU 시간·캐시 크기와 오류 코드만 남긴다.
-시간 제한/취소는 실행기 및 CPU/GPU 작업 경계에서 검사한다. 이미 제출한 단일 OpenCL 커널을 즉시 취소한다고 보장하지 않는다.
+The `CausalityOpenCL` diagnostic log records only compute counts, GPU time, cache size, and error codes.
+Time limits and cancellation are checked at the runner and at CPU/GPU work boundaries. Immediate cancellation of a single OpenCL kernel that has already been submitted is not guaranteed.
 
-## 빌드와 재현
+## Build and reproduction
 
 ```bash
 bash scripts/build-agent-sdk.sh
 python3 scripts/test-opencl-llama-pixel.py --install-apks --mode all
 ```
 
-기존 Qwen3-1.7B-Q8_0 GGUF를 사용한다. 처음 설치라면 [온디바이스 설치 도구](../../scripts/install-local-llama-pixel.py)를 먼저 사용한다.
-Khronos OpenCL-Headers도 [lock 파일](../../config/llama-cpp.json)에 revision과 라이선스를 고정한다.
-표준 vendor OpenCL을 dlopen하므로 별도 ICD loader나 vendor binary를 APK에 복제하지 않는다.
-ARM64 AOSP용 Soong 의존성에는 libdl을 포함하고, JNI 출력 스테이징은 기존 sync 도구를 사용한다.
+The existing Qwen3-1.7B-Q8_0 GGUF is used. For a first install, use the [on-device install tool](../../scripts/install-local-llama-pixel.py) first.
+Khronos OpenCL-Headers are also pinned, with revision and license, in the [lock file](../../config/llama-cpp.json).
+Standard vendor OpenCL is loaded with dlopen, so a separate ICD loader or vendor binary is not copied into the APK.
+The Soong dependency for ARM64 AOSP includes libdl, and JNI output staging uses the existing sync tool.
 
-- [GPU 정확도·격리 검사](../../artifacts/opencl-llama/opencl.json)
-- [실제 모델 GPU dispatch 검사](../../artifacts/opencl-llama/probe.json)
-- [취소 검사](../../artifacts/opencl-llama/cancel.json)
-- [기기 검사](../../artifacts/opencl-llama/device-tests.log)
-- [전체 검증 보고서](../../artifacts/opencl-llama/validation.json)
+- [GPU accuracy and isolation checks](../../artifacts/opencl-llama/opencl.json)
+- [Real-model GPU dispatch check](../../artifacts/opencl-llama/probe.json)
+- [Cancellation check](../../artifacts/opencl-llama/cancel.json)
+- [Device checks](../../artifacts/opencl-llama/device-tests.log)
+- [Full validation report](../../artifacts/opencl-llama/validation.json)
 
-## 근거
+## Evidence
 
-- [고정 llama.cpp upstream OpenCL 문서](https://github.com/ggml-org/llama.cpp/blob/15fcfc7357f8de73671d39e7d8c594e1beb3052d/docs/backend/OPENCL.md)
-- [고정 Khronos OpenCL Headers](https://github.com/KhronosGroup/OpenCL-Headers/tree/82f60316cc142e7b21dc1d8983b26de18858fbd9)
-- [AOSP 서비스 도메인 선택](../../aosp/android-16.0.0_r4/frameworks/base/services/core/java/com/android/server/am/ActiveServices.java)
-- [AOSP compute isolation의 GPU 허용 정책](../../aosp/android-16.0.0_r4/system/sepolicy/private/isolated_compute_app.te)
+- [Pinned llama.cpp upstream OpenCL document](https://github.com/ggml-org/llama.cpp/blob/15fcfc7357f8de73671d39e7d8c594e1beb3052d/docs/backend/OPENCL.md)
+- [Pinned Khronos OpenCL Headers](https://github.com/KhronosGroup/OpenCL-Headers/tree/82f60316cc142e7b21dc1d8983b26de18858fbd9)
+- [AOSP service domain selection](../../aosp/android-16.0.0_r4/frameworks/base/services/core/java/com/android/server/am/ActiveServices.java)
+- [AOSP compute-isolation GPU allow policy](../../aosp/android-16.0.0_r4/system/sepolicy/private/isolated_compute_app.te)

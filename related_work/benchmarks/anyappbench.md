@@ -1,33 +1,32 @@
 # AnyAppBench — Same Tasks, Different Apps: Why Mobile GUI Agents Fail to Generalize?
 
-- 원문: [논문 본문](https://arxiv.org/html/2609.34139v1)
-- 읽은 판본: arXiv:2609.34139v1
-- 분류: live Android · 같은 목표/다른 앱 · sub-goal intervention
-- 정리일: 2026-12-06
+- Source: [paper](https://arxiv.org/html/2609.34139v1)
+- Version read: arXiv:2609.34139v1
+- Category: live Android · same goal / different apps · sub-goal intervention
+- Compiled: 2026-12-06
 
 ## Summary
 
-목표와 semantic 성공 조건을 고정하고 앱만 바꿔 일반화를 측정한다. 10개 기능 범주, 100개 task template, 52개 앱, 520개 task–app pair를 제공한다.
+Generalization is measured by holding the goal and the semantic success conditions fixed and changing only the app. It provides 10 functional categories, 100 task templates, 52 apps, and 520 task–app pairs.
 
 ## Motivation
 
-기존 앱의 높은 점수가 목표 이해인지 그 앱 UI에 대한 익숙함인지 구별하기 어렵다. task와 앱을 함께 바꾸는 OOD 평가만으로는 원인을 분리할 수 없다.
+A high score on an existing app is hard to attribute either to understanding of the goal or to familiarity with that app's UI. Out-of-distribution evaluation that changes the task and the app together cannot separate the cause.
 
 ## Problem
 
-같은 목표가 새로운 동종 앱에서도 성공하는지, 앱 독립적인 sub-goal을 추가하면 격차가 줄어드는지 검증한다.
+The benchmark tests whether the same goal also succeeds on a new app of the same kind, and whether adding app-independent sub-goals narrows the gap.
 
 ## Challenges
 
-동일 목표라도 용어·구조·권한·저장 방식이 다르다. 실패를 planning/grounding으로 분류하는 VLM judge 자체에도 오류가 있어 성공 검증과 원인 판정을 분리해야 한다.
+Even for the same goal, terminology, structure, permissions, and how data are stored differ. A VLM judge that classifies failures as planning or grounding is itself error-prone, so verification of success and judgment of cause must be separated.
 
 ## Solutions
 
-원래 AndroidWorld 앱 11개와 새 앱 41개를 고정하고, 각 task–app pair에 같은 목표를 검사하는 app별 verifier를 구현한다. 공통 six-primitive 실행기로 screenshot·filtered accessibility를 제공한다. C1은 지시만, C2는 화면·정답을 보지 않는 외부 generator의 동일 sub-goal을 추가한다. 실패 judge와 별도 judge·사람 annotation을 비교한다.
+The 11 original AndroidWorld apps and 41 new apps are held fixed, and each task–app pair is given an app-specific verifier that checks the same goal. A shared executor with six primitives provides a screenshot and filtered accessibility. C1 supplies the instruction only. C2 adds the same sub-goals from an external generator that does not see the screen or the answer. The failure judge is compared with a separate judge and with human annotation.
 
 ## Evaluation
 
-§3–4 기준 13개 baseline을 다룬다. 11개 instruction-only agent의 equal-app 평균은 원 앱 **38.7%**, 새 앱 **27.3%**로 보고된다. C2 효과는 범주 묶음별 +3.2pp와 −3.5pp로 방향도 다르며 격차를 해소하지 못한다. C1 전체·C2 로컬 모델·사람 audit의 범위가 다르므로 분모를 합치지 않는다. sub-goal이 좋아져도 새 UI의 어디를 눌러야 하는 정보가 생기는 것은 아니다.
+Thirteen baselines are covered against Sections 3–4. The equal-app average of the 11 instruction-only agents is reported as **38.7%** on the original apps and **27.3%** on the new apps. The C2 effect differs in direction by category group, at +3.2 pp and −3.5 pp, and does not close the gap. The scopes of all of C1, of local models on C2, and of the human audit differ, so their denominators are not combined. Improvement from sub-goals does not itself supply information about where to press on the new UI.
 
-프로젝트 연결: 앱 메모리와 OS 수준 정보가 새 앱에 전이되는지를 통제해 볼 수 있다. 원인 judge label만으로 특정 정보의 인과 효과를 확정하지 않는다.
-
+Project connection: whether app memory and OS-level information transfer to a new app can be tested under controlled conditions. A causal effect of a particular kind of information is not established from cause-judge labels alone.

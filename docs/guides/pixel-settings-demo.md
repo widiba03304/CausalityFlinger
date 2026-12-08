@@ -1,54 +1,54 @@
-# Pixel 8 Pro의 28단계 설정 조작 데모
+# 28-step settings-control demo on Pixel 8 Pro
 
-실물 Pixel 8 Pro의 Android 16 GSI에서 수정하지 않은 Android 설정 앱을 조작한 영상이다.
-이번 실행은 **고정 시나리오를 따르는 개발용 제어기**이며 클라우드 LLM을 호출하지 않는다.
-실제 관측은 AutomationBridge의 AccessibilityService와 커서 제외 화면 캡처를 사용하고,
-클릭할 때마다 새 관측의 요소 ID를 Bridge에 전달한다. 대상 앱의 소스 코드는 읽거나 변경하지 않았다.
+This is a video of operating the unmodified Android Settings app on Android 16 GSI on a physical Pixel 8 Pro.
+This run is a **development controller that follows a fixed scenario** and does not call a cloud LLM.
+Live observations use AutomationBridge’s AccessibilityService and cursor-free screen capture,
+and each click passes the element ID from a new observation to the Bridge. The target app’s source was neither read nor modified.
 
-- [단계별 한국어 자막 영상](../../artifacts/pixel-settings-journey/demo.mp4)
-- [휴대전화 원본 녹화](../../artifacts/pixel-settings-journey/raw.mp4)
-- [기기 응답·동작·설정 복원 검증](../../artifacts/pixel-settings-journey/validation.json)
-- [Bridge 동작 로그](../../artifacts/pixel-settings-journey/bridge-actions.log)
+- [Video with per-step Korean subtitles](../../artifacts/pixel-settings-journey/demo.mp4)
+- [Original phone recording](../../artifacts/pixel-settings-journey/raw.mp4)
+- [Device response, behavior, and settings-restore validation](../../artifacts/pixel-settings-journey/validation.json)
+- [Bridge action log](../../artifacts/pixel-settings-journey/bridge-actions.log)
 
-## 녹화한 흐름
+## Recorded flow
 
-| 단계 | 실제 동작 |
+| Step | Actual action |
 | --- | --- |
-| 1–3 | 디스플레이 설정 → 다크 모드 → 글자·화면 크기 화면 |
-| 4–8 | 글자 크기 두 단계 증가 → 미리보기 가로 스와이프 → 글자 크기 복원 |
-| 9–11 | 화면 요소 크기 증가 → 크기 복원 → 뒤로 |
-| 12–17 | 화면 꺼짐 시간을 10분에서 2분으로 변경 → 다시 10분으로 복원 |
-| 18–22 | 디스플레이 및 설정 목록 스크롤 → 시스템 → 언어·지역 화면 |
-| 23–28 | 뒤로 이동 및 역방향 스크롤 → 화면 테마 복원 → 설정 첫 화면 |
+| 1–3 | Display settings → dark mode → font and display size screen |
+| 4–8 | Increase font size by two steps → horizontal swipe on the preview → restore font size |
+| 9–11 | Increase display-element size → restore size → back |
+| 12–17 | Change screen timeout from 10 minutes to 2 minutes → restore it to 10 minutes |
+| 18–22 | Scroll the display and settings lists → System → Languages and regions screen |
+| 23–28 | Move back and scroll in reverse → restore the screen theme → Settings home |
 
-17개 CLICK_ELEMENT, 4개 SWIPE, 7개 BACK으로 구성된다. 클릭 좌표는 제어기가 지정하지 않고
-Bridge가 실제 접근성 요소의 현재 위치를 다시 검사해 계산한다. SWIPE는 현재 화면의 안전한 영역 안에서
-기존 Bridge 입력·시각화 경로로 실행한다. 녹화에는 실제 커서·눌림·스와이프·ripple이 포함된다.
-영상은 약 2분 12초이며 속도를 바꾸지 않았다. 한국어 자막은 휴대전화 영상 밖의 추가 하단 영역에 넣었다.
+The sequence is 17 CLICK_ELEMENT, 4 SWIPE, and 7 BACK actions. The controller does not specify click coordinates;
+the Bridge recomputes them by rechecking the current position of the real accessibility element. SWIPE runs inside a safe region of the current screen
+through the existing Bridge input and visualization path. The recording includes the real cursor, press, swipe, and ripple.
+The video is about 2 minutes 12 seconds and was not speed-changed. Korean subtitles were placed in an extra band below the phone video.
 
-## 변화와 복원 검증
+## Change and restore validation
 
-글자 크기 증가와 화면 꺼짐 시간 변경은 기기의 실제 설정값으로 확인했다.
-끝날 때 글자 배율 1.0, 화면 밀도 360, 화면 꺼짐 시간 600000ms, 라이트 테마를 복원했다.
-UI에서 역방향 조작한 뒤 초기 설정 키 및 기본값 상태를 다시 맞추고 비교한다.
-글자 크기 UI가 리허설 중 자동으로 추가한 Font size 빠른 설정 타일은 SystemUI의 set-tiles 명령으로 제거했다.
-Android의 내부 자동 추가 이력은 남겨 타일이 즉시 다시 추가되지 않도록 했다.
+The font-size increase and the screen-timeout change were confirmed against the device’s real setting values.
+At the end, font scale 1.0, display density 360, screen timeout 600000 ms, and the light theme were restored.
+After the reverse UI operations, the initial setting keys and default-value state are matched again and compared.
+The Font size Quick Settings tile that the font-size UI added automatically during rehearsal was removed with SystemUI’s set-tiles command.
+Android’s internal auto-add history was left in place so the tile would not be added again immediately.
 
-화면 테마·글자 크기·화면 밀도가 바뀌면 Bridge는 기존 세션을 취소한다. 제어기는 완료된 입력을 반복하지 않고,
-명시적으로 같은 앱 범위의 새 세션을 열어 화면을 다시 관측한다. 이 경로를 8번 확인했다.
-토스트가 임시로 활성 접근성 창이 되는 동안에는 다음 요소가 다시 보일 때까지 기다린다.
-잘못되거나 오래된 요소를 임의 좌표로 대체하지 않으며, 주입 결과가 불확실한 입력은 재생하지 않는다.
+When the screen theme, font size, or display density changes, the Bridge cancels the existing session. The controller does not repeat completed input;
+it explicitly opens a new session in the same app scope and observes the screen again. This path was confirmed 8 times.
+While a toast is temporarily the active accessibility window, the controller waits until the next element is visible again.
+Invalid or stale elements are not replaced with arbitrary coordinates, and input whose injection result is uncertain is not replayed.
 
-## 재현
+## Reproduction
 
 ```bash
 bash scripts/build-agent-sdk.sh
 python3 scripts/pixel-settings-journey.py run
 ```
 
-기존 ssh minjaekim 연결의 USB 호스트와 serial 38031FDJG005TQ만 사용한다.
-스크립트는 개발용 Agent 테스트 APK만 설치한다. 제품 Agent·Bridge·설정 APK와 AOSP 빌드 출력은 교체하지 않는다.
-실제 조작은 Agent UID의 SettingsJourneyDemo → AutomationBridge 경로다.
-준비·녹화·결과 회수·복원에는 호스트 ADB 도구를 사용한다.
+Use only the USB host of the existing ssh minjaekim connection and serial 38031FDJG005TQ.
+The script installs only the development Agent test APK. It does not replace the product Agent, Bridge, or Settings APKs, or the AOSP build output.
+The real control path is SettingsJourneyDemo under the Agent UID → AutomationBridge.
+Host ADB tools are used for preparation, recording, result collection, and restore.
 
-[실기기 설치·검증](android16-gsi.md) · [접근성 API](../interfaces/accessibility.md) · [문서 안내](../README.md)
+[On-device installation and validation](android16-gsi.md) · [Accessibility API](../interfaces/accessibility.md) · [Documentation guide](../README.md)

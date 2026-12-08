@@ -1,31 +1,30 @@
 # AutoGLM: Autonomous Foundation Agents for GUIs
 
-- 원문: [논문 본문](https://arxiv.org/html/2411.00820v1)
-- 읽은 판본: arXiv:2411.00820v1
-- 분류: planning-grounding 분리·curriculum RL
-- 정리일: 2026-12-06
+- Source: [full paper](https://arxiv.org/html/2411.00820v1)
+- Version read: arXiv:2411.00820v1
+- Category: planning–grounding separation·curriculum RL
+- Compiled: 2026-12-06
 
 ## Summary
 
-Web과 Android를 사용하는 foundation agent의 설계 원리를 정리한 기술 보고서다. 자연어 중간 행동 표현으로 계획과 grounding을 분리하고 self-evolving online curriculum RL을 제안한다.
+A technical report that sets out design principles for a foundation agent that uses the Web and Android. It separates planning from grounding with a natural-language intermediate action representation, and proposes self-evolving online curriculum RL.
 
 ## Motivation
 
-일반 모델은 장기 계획과 정밀한 요소 식별에 동시에 약하며, 성공 시연만 모방하면 실패 상태에서 회복하는 경험이 부족하다.
+General models are weak at long-horizon planning and at precise element identification at the same time, and imitating only successful demonstrations leaves too little experience of recovering from failure states.
 
 ## Problem
 
-grounding 데이터를 독립적으로 확장하고 실제 상호작용에서 정책을 개선할 수 있는 task·reward·training 절차를 구성해야 한다.
+Grounding data must be scaled independently, and a task, reward, and training procedure must be constructed that can improve the policy from real interaction.
 
 ## Challenges
 
-온라인 환경 sampling 비용, 적절한 난도의 task 부족, 커리큘럼 변화에 따른 policy drift, 일반 목표를 판정하는 reward model이 문제다.
+The cost of sampling online environments, a shortage of tasks at an appropriate difficulty, policy drift as the curriculum changes, and a reward model that judges open-ended goals are the problems.
 
 ## Solutions
 
-planner가 좌표 대신 '우측 하단 Submit 버튼' 같은 중간 설명을 출력하고 전문 grounder가 좌표를 찾는다. WebRL은 실패 지시를 변형하고 critic filtering, KL 제약, confidence 기반 replay로 curriculum을 갱신한다. 이 RL 상세는 주로 웹 환경에서 설명되므로 Android 학습 구성까지 모두 동일하다고 추정하면 안 된다.
+The planner outputs an intermediate description, such as "the Submit button at the lower right," instead of coordinates, and a specialist grounder finds the coordinates. WebRL rewrites failed instructions and updates the curriculum with critic filtering, a KL constraint, and confidence-based replay. These RL details are explained mainly for the web environment, so the Android training setup must not be assumed to be identical in every respect.
 
 ## Evaluation
 
-§2–3을 검토했다. AndroidLab SR 36.2%와 별도 7개 중국 앱의 빈번 업무 인간 평가를 보고한다. 약 89.7%라는 실용 업무 수치는 AndroidLab과 다른 지시·앱·장치·판정 조건이다. 물리 기기 실험에 AccessibilityService 구현을 사용한다는 사실만으로 모델이 전체 접근성 트리를 관측했다고 단정할 수 없다. 초기 보고서라 데이터·학습·평가 세부의 공개 범위가 제한적이며, 후속 AutoGLM-Phone과 원 모델도 구분해야 한다.
-
+§2–3 were reviewed. It reports AndroidLab SR of 36.2% and a separate human evaluation of frequent tasks on seven Chinese apps. The practical-task figure of about 89.7% uses instructions, apps, devices, and judgment conditions that differ from AndroidLab. The mere fact that the physical-device experiments use an AccessibilityService implementation is not enough to conclude that the model observed the full accessibility tree. As an early report, the published scope of the data, training, and evaluation details is limited, and the later AutoGLM-Phone must also be distinguished from the original model.

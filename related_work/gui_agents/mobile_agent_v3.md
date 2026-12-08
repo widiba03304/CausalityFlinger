@@ -1,31 +1,30 @@
 # Mobile-Agent-v3: Fundamental Agents for GUI Automation
 
-- 원문: [논문 본문](https://arxiv.org/html/2508.15144v2)
-- 읽은 판본: arXiv:2508.15144v2
-- 분류: GUI-Owl 기반 모델·경험 생성·협력 프레임워크
-- 정리일: 2026-12-06
+- Source: [full paper](https://arxiv.org/html/2508.15144v2)
+- Version read: arXiv:2508.15144v2
+- Category: GUI-Owl-based model·experience generation·collaborative framework
+- Compiled: 2026-12-06
 
 ## Summary
 
-GUI-Owl이라는 native GUI 모델과 이를 여러 역할로 사용하는 Mobile-Agent-v3 프레임워크를 함께 제안한다. 모델 자체의 성능과 역할 기반 시스템의 성능을 분리해서 읽어야 한다.
+It jointly proposes a native GUI model called GUI-Owl and the Mobile-Agent-v3 framework that uses that model in several roles. The model's own performance and the performance of the role-based system must be read separately.
 
 ## Motivation
 
-기존 모델은 플랫폼별 시각 행동에 특화되거나 범용 API의 prompt에 의존한다. grounding·계획·전이 이해와 협업 지시 이행을 함께 학습하는 기반 모델을 만들려 한다.
+Existing models are either specialized to per-platform visual actions or depend on prompts over a general-purpose API. The aim is to build a foundation model that jointly learns grounding, planning, transition understanding, and carrying out collaborative instructions.
 
 ## Problem
 
-시각적 실행 데이터를 확장하고 reasoning의 품질을 검증하며, 긴 궤적의 희소 보상으로 정책을 개선해야 한다.
+Visual execution data must be scaled, the quality of reasoning must be verified, and the policy must be improved under the sparse reward of long trajectories.
 
 ## Challenges
 
-LLM이 만든 생각이 실제 행동으로 이어지는지 확인하기 어렵다. 온라인 rollout이 비싸고 실패가 많으며, 긴 문맥은 추론 비용과 정보 누락을 키운다.
+It is hard to check whether a thought produced by an LLM actually leads to an action. Online rollouts are expensive and fail often, and a long context increases inference cost and omitted information.
 
 ## Solutions
 
-Qwen2.5-VL 기반 7B/32B에 self-evolving trajectory 생성·정확성 filtering·task별 guidance를 적용한다. 전후 화면으로 행동 효과를 설명하는 자료와 계획 지식을 학습하고 reasoning 후 실제 행동을 다시 예측해 선별한다. 정적 GRPO와 trajectory-aware relative policy optimization을 사용한다. framework는 RAG, Manager, Worker, Reflector, Notetaker를 연결하며 최근 1–3개 화면과 요약을 유지한다.
+Self-evolving trajectory generation, correctness filtering, and per-task guidance are applied to Qwen2.5-VL-based 7B and 32B models. They train on material that explains action effects from before-and-after screens, and on planning knowledge, and after reasoning they predict the actual action again in order to select. Static GRPO and trajectory-aware relative policy optimization are used. The framework connects RAG, Manager, Worker, Reflector, and Notetaker, and keeps the most recent one to three screens plus a summary.
 
 ## Evaluation
 
-§2–5 및 §7을 검토했다. GUI-Owl-7B는 AndroidWorld 66.4%, OSWorld-Verified 29.4%를 보고한다. framework 평가 표8은 AndroidWorld에서 Mobile-Agent-E에 모델을 넣는 조건으로 GUI-Owl-32B 62.1%를 보고하므로 native 점수와 직접 합치면 안 된다. OSWorld framework 평가는 일부 subset이다. trajectory RL ablation도 OSWorld에서 수행되어 모바일에 대한 동일 효과의 직접 증거는 아니다. 프로젝트에서는 이미지 이력, 전이 설명, RAG와 메모리를 별도 정보 축으로 볼 수 있다.
-
+§2–5 and §7 were reviewed. GUI-Owl-7B reports AndroidWorld 66.4% and OSWorld-Verified 29.4%. Table 8 of the framework evaluation reports GUI-Owl-32B at 62.1% on AndroidWorld under the condition of placing the model inside Mobile-Agent-E, so that figure must not be added directly to the native score. The OSWorld framework evaluation covers only a subset. The trajectory RL ablation is also run on OSWorld, so it is not direct evidence of the same effect on mobile. In this project, image history, transition descriptions, RAG, and memory can be treated as separate information axes.

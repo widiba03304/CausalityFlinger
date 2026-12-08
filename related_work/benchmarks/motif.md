@@ -1,33 +1,32 @@
 # MoTIF — Mobile App Tasks with Iterative Feedback
 
-- 원문: [논문 본문](https://arxiv.org/html/2104.08560v1)
-- 읽은 판본: arXiv:2104.08560v1 (2021-04-17)
-- 분류: 정적 Android 시연 데이터 · task feasibility
-- 정리일: 2026-12-06
+- Source: [paper](https://arxiv.org/html/2104.08560v1)
+- Version read: arXiv:2104.08560v1 (2021-04-17)
+- Category: static Android demonstration data · task feasibility
+- Compiled: 2026-12-06
 
 ## Summary
 
-모바일 앱의 자연어 요청이 실제로 가능한지까지 주석화한 데이터셋이다. 화면·view hierarchy·행동 좌표뿐 아니라 불가능한 이유와 후속 질문을 제공한다. 이 판본의 실험은 자동 조작 성공률보다 **요청의 실행 가능성 분류**에 초점을 둔다.
+A dataset that annotates whether a natural-language request on a mobile app is actually feasible. Besides the screen, the view hierarchy, and the action coordinates, it provides the reason a request is infeasible and a follow-up question. The experiments in this version focus on **classifying whether a request is feasible**, rather than on the success rate of automatic control.
 
 ## Motivation
 
-기존 vision-language 데이터는 수행 가능한 명령을 전제하거나 제한된 환경을 사용한다. 실제 사용자는 앱에 없는 기능, 부족한 정보, 선행 조건이 필요한 요청을 하므로, 에이전트가 실행을 계속할지 사용자에게 확인할지 판단할 정보가 필요하다.
+Existing vision-and-language data assume that the command can be carried out, or they use a restricted environment. A real user requests a function the app does not have, a request with missing information, or a request that needs a precondition, so the agent needs information with which to decide whether to keep executing or to check with the user.
 
 ## Problem
 
-자연어 요청과 앱 탐색 이력이 주어졌을 때 task가 feasible한지 예측한다. 불가능한 경우도 기능 미지원, 지시의 모호성·정보 부족, 가능해 보이나 수행 방법·선행 조건을 찾지 못한 경우로 나눈다.
+Given a natural-language request and a history of exploring the app, the model predicts whether the task is feasible. Infeasible cases are further divided into an unsupported function, ambiguity or missing information in the instruction, and a case that looks possible but for which no method or precondition could be found.
 
 ## Challenges
 
-요청이 앱의 주제와 관련 있어도 실행 불가능할 수 있어 단순 관련성 판정으로 해결되지 않는다. 한 화면만으로 전체 앱 기능을 알 수 없으며, 여러 화면의 의미를 시간 순서로 통합해야 한다. 실제 사용자가 이미 탐색한 앱에서도 불가능한 요청이 나온다.
+A request can be infeasible even when it is related to the topic of the app, so a simple judgment of relatedness does not solve the problem. One screen cannot reveal the functions of the whole app, and the meaning of several screens must be integrated in time order. Infeasible requests also appear in apps that real users have already explored.
 
 ## Solutions
 
-크라우드 작업자가 125개 앱에서 자유롭게 지시를 작성하고, 앱 범주 안의 유사 지시를 clustering해 다른 앱에도 시도한다. 각 시도에서 화면·트리·좌표와 사후 feasibility 설문, 후속 질문을 수집한다. 기준 모델은 task text와 트리·이미지 특징을 MLP에 넣으며 시간 집계로 concatenation, average, LSTM을 비교한다.
+Crowd workers freely write instructions on 125 apps; similar instructions within an app category are clustered and then tried on other apps as well. Each attempt collects the screen, the tree, the coordinates, a post-hoc feasibility questionnaire, and a follow-up question. The reference model feeds the task text and features of the tree and the image into an MLP, and it compares concatenation, averaging, and an LSTM as ways to aggregate over time.
 
 ## Evaluation
 
-본문 §3–6, Tables 1–3 기준이다. 지시 6.1K 이상과 480개 task–app pair의 4,667개 시연을 분석하며, 500개 시연을 test로 둔다. infeasible을 양성으로 한 F1 최고값은 task + Screen2Vec + LSTM의 **37.3**이다. 이 실험은 정답에 가까운 사람 탐색 전체를 입력으로 사용하므로, 실제 에이전트가 탐색하며 판정하는 성능과 다르다. 후대 문헌의 4,707개 시연 등과 이 초기 판본의 수치를 섞지 않는다.
+The figures follow Sections 3–6 of the paper and Tables 1–3. The analysis covers more than 6.1K instructions and 4,667 demonstrations over 480 task–app pairs, with 500 demonstrations held out as the test set. With infeasible as the positive class, the best F1 is **37.3**, for task text plus Screen2Vec plus an LSTM. This experiment uses, as input, the whole of a human exploration that is close to a correct solution, so it differs from the performance of a real agent that explores while it judges. Figures in later literature, such as 4,707 demonstrations, are not mixed with the figures of this early version.
 
-프로젝트 연결: 실패 로그가 있다는 이유만으로 task를 불가능하다고 판정하면 안 된다. 지식 부족·실행 장애·요청 자체의 불가능성을 분리하는 기준 자료다.
-
+Project connection: a task must not be judged impossible merely because a failure log exists. This is reference material for separating a lack of knowledge, an obstacle to execution, and impossibility of the request itself.

@@ -1,31 +1,30 @@
 # InfiGUI-R1: Advancing Multimodal GUI Agents from Reactive Actors to Deliberative Reasoners
 
-- 원문: [논문 본문](https://arxiv.org/html/2504.14239v1)
-- 읽은 판본: arXiv:2504.14239v1
-- 분류: 추론 증류·subgoal 보상·오류 복구 RL
-- 정리일: 2026-12-06
+- Source: [full paper](https://arxiv.org/html/2504.14239v1)
+- Version read: arXiv:2504.14239v1
+- Category: reasoning distillation·subgoal reward·error-recovery RL
+- Compiled: 2026-12-06
 
 ## Summary
 
-Actor2Reasoner라는 두 단계 학습으로 Qwen2.5-VL-3B에 공간 추론을 주입하고 계획·오류 복구를 강화한다.
+Through a two-stage training procedure called Actor2Reasoner, it injects spatial reasoning into Qwen2.5-VL-3B and strengthens planning and error recovery.
 
 ## Motivation
 
-화면에서 행동으로 직접 매핑하는 작은 모델은 즉시 하위 목표를 추론하지 못하거나 실패 이후 복귀하지 못한다. 추론이 필요한 샘플에 학습을 집중하려 한다.
+A small model that maps directly from the screen to an action fails to infer the immediate subgoal, or fails to return after a failure. The aim is to concentrate training on the samples that require reasoning.
 
 ## Problem
 
-인식 실패와 목표 분해 실패를 구분하고, 학습 시 subgoal 정보를 활용해 실행 시 높은 수준 지시만으로도 행동하게 해야 한다.
+Perception failures and goal-decomposition failures must be distinguished, and subgoal information used at training time must let the model act from a high-level instruction alone at execution time.
 
 ## Challenges
 
-모든 실패에 긴 reasoning을 붙이면 학습 자원이 낭비된다. 잘못된 행동을 보상하면 안 되지만 계획 일부가 맞은 경우에는 유용한 피드백도 필요하다.
+Attaching long reasoning to every failure wastes training resources. A wrong action must not be rewarded, but when part of the plan is correct, useful feedback is also needed.
 
 ## Solutions
 
-전체 목표만 주면 틀리지만 정답 subgoal을 주면 맞는 샘플을 reasoning bottleneck으로 고른다. teacher의 공간 추론을 SFT하고 RLOO로 형식·행동·좌표·subgoal 의미 유사도를 보상한다. prone-to-error 단계에서 잘못된 상태를 탈출하고 복구하는 사례를 구성한다. AndroidControl의 정답 하위 지시는 학습 감독 정보다.
+Samples that are wrong when given only the overall goal, but correct when given the ground-truth subgoal, are selected as reasoning bottlenecks. The teacher's spatial reasoning is trained with SFT, and RLOO rewards format, action, coordinates, and semantic similarity of the subgoal. At prone-to-error steps, cases are constructed that escape an incorrect state and recover. The ground-truth sub-instructions in AndroidControl are supervision used for training.
 
 ## Evaluation
 
-§3–4를 검토했다. AndroidControl 10K 궤적과 reflection 2K 및 grounding/일반 추론 자료를 사용한다. ScreenSpot 87.5%, ScreenSpot-Pro 35.7%를 보고한다. AndroidControl High/Low의 SR은 주어진 화면에서 행동을 맞히는 offline 지표이며 실제 기기 장기 업무 성공률이 아니다. RL도 참조 행동/box와 비교하는 reward를 많이 사용하므로 전체 업무를 Android에서 직접 trial-and-error 학습한 것으로 설명하면 부정확하다.
-
+§3–4 were reviewed. It uses 10K AndroidControl trajectories, 2K reflection examples, and grounding and general-reasoning data. It reports ScreenSpot 87.5% and ScreenSpot-Pro 35.7%. AndroidControl High and Low SR is an offline metric for matching the action on a given screen, not the success rate of long-horizon tasks on a real device. The RL also uses many rewards that compare against a reference action or box, so describing it as having learned whole tasks by direct trial and error on Android would be inaccurate.

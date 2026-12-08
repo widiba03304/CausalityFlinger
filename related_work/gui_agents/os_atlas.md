@@ -1,31 +1,30 @@
 # OS-Atlas: A Foundation Action Model for Generalist GUI Agents
 
-- 원문: [논문 본문](https://arxiv.org/html/2410.23218v1)
-- 읽은 판본: arXiv:2410.23218v1
-- 분류: 다중 플랫폼 grounding·통일 행동 공간
-- 정리일: 2026-12-06
+- Source: [full paper](https://arxiv.org/html/2410.23218v1)
+- Version read: arXiv:2410.23218v1
+- Category: multi-platform grounding·unified action space
+- Compiled: 2026-12-06
 
 ## Summary
 
-5개 플랫폼의 grounding 데이터로 OS-Atlas-Base를 학습하고 행동 데이터로 action model OS-Atlas를 만든다. grounder로 붙이는 모드와 직접 행동하는 모드를 모두 제안한다.
+OS-Atlas-Base is trained on grounding data from five platforms, and the action model OS-Atlas is built from action data. It proposes both a mode that is attached as a grounder and a mode that acts directly.
 
 ## Motivation
 
-웹 데이터에 편중된 학습과 플랫폼마다 충돌하는 행동 명칭이 범용 GUI 정책의 일반화를 방해한다. desktop/mobile의 실제 구조 자료를 늘리려 한다.
+Training skewed toward web data, and action names that conflict from one platform to another, hinder generalization of a general-purpose GUI policy. The aim is to increase real structural data for desktop and mobile.
 
 ## Problem
 
-대규모 고품질 UI grounding corpus를 수집하고 서로 다른 데이터셋의 행동을 함께 학습할 수 있는 공통 표현으로 바꿔야 한다.
+A large, high-quality UI grounding corpus must be collected, and actions from different datasets must be converted into a common representation that can be trained jointly.
 
 ## Challenges
 
-desktop 접근성 API가 OS마다 다르고 기존 ScreenSpot에도 annotation 오류가 있다. 플랫폼 특이 행동을 모두 없애면 기능이 제한되고 그대로 섞으면 모델이 혼동한다.
+Desktop accessibility APIs differ by operating system, and the existing ScreenSpot also contains annotation errors. Removing every platform-specific action limits what the model can do, and mixing those actions unchanged confuses the model.
 
 ## Solutions
 
-HTML과 각 OS의 a11y API·자동 탐색으로 2.3M 이상 screenshot/13M 요소를 수집한다. GPT-4o가 전후 화면에서 low-level instruction을 생성한다. click/type/scroll 공통 행동과 사용자 정의 custom action을 조합한다. 4B InternVL/7B Qwen2-VL을 사용한다. ScreenSpot의 약 11.32% 오류를 수정한 ScreenSpot-V2도 제공한다.
+More than 2.3M screenshots and 13M elements are collected from HTML, each OS's a11y API, and automatic exploration. GPT-4o generates low-level instructions from before-and-after screens. Common click, type, and scroll actions are combined with user-defined custom actions. A 4B InternVL and a 7B Qwen2-VL are used. ScreenSpot-V2, which corrects about 11.32% of the errors in ScreenSpot, is also released.
 
 ## Evaluation
 
-§3–5를 검토했다. 7B Base의 원 ScreenSpot standard accuracy는 82.47%, GPT-4o planner 사용 조건은 85.14%다. V2와 원 ScreenSpot 결과는 별도다. 행동 평가는 AndroidControl, GUI-Odyssey 등에서 주로 주어진 screenshot의 step type/grounding/SR을 측정한다. 여기서 SR은 episode task completion이 아니다. OOD action 평가라도 grounding pretrain에 해당 corpus의 일부가 포함될 수 있으므로 모든 의미의 데이터 비노출로 해석하지 않아야 한다. web-only 대 cross-platform ablation은 학습 정보 다양성의 중요성을 보여준다.
-
+§3–5 were reviewed. Standard accuracy of the 7B Base on the original ScreenSpot is 82.47%, and the condition that uses a GPT-4o planner is 85.14%. Results on V2 and on the original ScreenSpot are separate. Action evaluation mainly measures step type, grounding, and SR on a given screenshot, on AndroidControl, GUI-Odyssey, and similar benchmarks. SR here is not episode task completion. Even an out-of-distribution action evaluation can include part of that corpus in grounding pretraining, so it must not be read as the data having been unseen in every sense. The web-only versus cross-platform ablation shows the importance of diversity in the training information.

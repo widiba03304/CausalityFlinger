@@ -1,258 +1,258 @@
-# Android와 모바일 GUI 자동화 관련 연구
+# Research related to Android and mobile GUI automation
 
-조사 기준일: **2026-12-06**. Android·mobile 벤치마크와 GUI/mobile-use 에이전트를, CausalityFlinger의 세 연구 질문에 맞춰 분류한다.
+Survey date: **2026-12-06**. Android and mobile benchmarks and GUI and mobile-use agents are classified against CausalityFlinger’s three research questions.
 
-논문 본문을 읽고 정리한 [개별 리뷰 57개와 분류 인덱스](../../related_work/README.md)를 함께 제공한다. 각 리뷰에 읽은 판본, 방법, 평가 조건과 지표의 해석을 기록했다.
+[Fifty-seven individual reviews and a classification index](../../related_work/README.md), written after reading the paper texts, are provided alongside this guide. Each review records the version read, the method, and an interpretation of the evaluation conditions and metrics.
 
-1. 현재 에이전트는 실제 모바일 작업을 얼마나 잘 수행하는가?
-2. 어떤 관찰·이력·실행 정보를 추가하면 성능이 개선되는가?
-3. 그 정보를 Android input/GUI stack의 어디에서 얻을 수 있는가?
+1. How well do current agents perform real mobile tasks?
+2. Which added observation, history, and execution information improves performance?
+3. Where in the Android input and GUI stack can that information be obtained?
 
-핵심 비교 대상은 **UI 정보 표현, 앱 지식과 사용 이력, 행동 후 검증**이다. 앱 메모리나 사용 이력을 제공하는 발상은 AutoDroid·MobileGPT·AppAgent 등에 이미 존재한다. 이 프로젝트의 연구 후보는 **기존 관찰과 이력에 비해 입력 전달·앱 처리·프레임 진행에 관한 시스템 근거가 어떤 추가 가치를 갖는지**를 통제 실험으로 밝히는 것이다. 이는 연구 가설이며 신규성이나 성능 개선이 확인됐다는 뜻은 아니다.
+The core comparison targets are **UI information representation, app knowledge and usage history, and post-action verification**. The idea of providing app memory or usage history already exists in AutoDroid, MobileGPT, AppAgent, and others. This project’s research candidate is to show, by controlled experiment, **what additional value system evidence about input delivery, app handling, and frame progress has relative to existing observations and history**. This is a research hypothesis; it does not mean novelty or a performance improvement has been confirmed.
 
-연도는 주로 최초 공개 연도이며, 확인한 학회는 별도로 표시한다. 아래 표의 규모는 명시한 논문 버전 기준이다. 논문·공식 프로젝트·Android 공식 문서를 우선 사용했다. 전체 서지의 체계적 문헌고찰이나 모든 구현의 코드 감사까지 수행한 목록은 아니다.
+Years are mainly the year of first public release, and a confirmed venue is marked separately. Sizes in the tables below are for the stated paper version. Papers, official projects, and official Android documents were preferred. This is not a list that performed a systematic review of the whole bibliography or a code audit of every implementation.
 
-## 1. 분류 기준
+## 1. Classification criteria
 
-벤치마크와 에이전트는 서로 다른 축으로 분류해야 한다. 한 연구에는 여러 분류가 동시에 적용될 수 있다.
+Benchmarks and agents must be classified on different axes. Several classifications can apply to one study at the same time.
 
-| 대상 | 분류 축 | 구분 |
+| Subject | Classification axis | Distinction |
 | --- | --- | --- |
-| 벤치마크 | 평가 단위 | UI 이해·grounding / 기록된 상태에서 다음 행동 / 실제 실행의 전체 목표 달성 |
-| 벤치마크 | 환경 | 정적 데이터 / 실제 Android 에뮬레이터 / 실기기 / 모바일 UI를 모사한 시뮬레이터 |
-| 벤치마크 | 성공 판정 | 참조 행동 일치 / 필수 상태·checkpoint / DB·파일·설정값 / 사람·VLM 판정 |
-| 벤치마크 | 난도와 일반화 | 단일 앱 / 여러 앱 / 새 앱 / 기기·언어·UI 변화 / 팝업·모호한 지시 |
-| 에이전트 | 현재 관찰 | screenshot / OCR·아이콘 / 접근성·XML / 두 관찰의 결합 / 시스템 실행 정보 |
-| 에이전트 | 과거 정보 | 없음 / 행동 이력 / 화면 이력 / 시연 / 앱 전이 그래프 / 재사용 가능한 절차 |
-| 에이전트 | 의사결정 | 다음 행동 직접 생성 / planner와 grounder 분리 / 여러 역할의 협력 / 코드 생성 / 후보 행동 검증 |
-| 에이전트 | 학습·배포 | prompting / SFT / RL / 클라우드 / 온디바이스 / 기기·클라우드 협업 |
-| 에이전트 | 행동 권한 | 좌표·키·텍스트 / 접근성 요소 action / 앱 실행 / API·MCP·CLI 병용 |
+| Benchmark | Evaluation unit | UI understanding and grounding / next action from a recorded state / full goal achievement of a real execution |
+| Benchmark | Environment | Static data / real Android emulator / physical device / a simulator that imitates a mobile UI |
+| Benchmark | Success judgment | Match to a reference action / required state or checkpoint / DB, file, or setting value / human or VLM judgment |
+| Benchmark | Difficulty and generalization | Single app / several apps / a new app / device, language, or UI change / popups and ambiguous instructions |
+| Agent | Current observation | screenshot / OCR and icons / accessibility and XML / a combination of two observations / system execution information |
+| Agent | Past information | None / action history / screen history / demonstration / app transition graph / reusable procedure |
+| Agent | Decision making | Direct generation of the next action / planner and grounder separated / cooperation of several roles / code generation / verification of candidate actions |
+| Agent | Learning and deployment | prompting / SFT / RL / cloud / on-device / device and cloud cooperation |
+| Agent | Action authority | Coordinates, keys, and text / accessibility element action / launching an app / combined use of API, MCP, and CLI |
 
-**Grounding accuracy, offline action accuracy, online task success는 서로 다른 측정값이다.** 특히 정답의 단계별 지시를 주는 low-level 조건과 사용자 목표만 주는 high-level 조건을 분리한다. AndroidControl은 이 구분을 명시적으로 지원한다. [AndroidControl 논문](https://arxiv.org/abs/2406.03679)
+**Grounding accuracy, offline action accuracy, and online task success are different measurements.** In particular, the low-level condition, which gives step-by-step instructions for the correct answer, is separated from the high-level condition, which gives only the user goal. AndroidControl supports this distinction explicitly. [AndroidControl paper](https://arxiv.org/abs/2406.03679)
 
-## 2. Android와 모바일 벤치마크
+## 2. Android and mobile benchmarks
 
-### 2.1 UI 이해와 grounding
+### 2.1 UI understanding and grounding
 
-| 연구 | 연도·범위 | 제공 정보와 평가 | 이 프로젝트에서의 역할 |
+| Study | Year and scope | Information provided and evaluation | Role in this project |
 | --- | --- | --- | --- |
-| [Rico](https://doi.org/10.1145/3126594.3126651) | 2017, Android UI corpus | 화면·view hierarchy·상호작용 자료. 원래 GUI 설계 연구용 데이터 | 구조·픽셀 표현의 배경 자료. 전체 작업 성공률 벤치마크로 해석하지 않음 |
-| [ScreenSpot / SeeClick](https://arxiv.org/abs/2401.10935) | 2024, mobile·desktop·web | screenshot과 요소 지시로 위치를 찾는 grounding | 잘못된 계획과 잘못된 클릭 위치를 분리하는 검사. 모바일 부분을 따로 집계 |
-| [ScreenSpot-Pro](https://arxiv.org/abs/2504.07981) | 2025, 전문 고해상도 GUI | 23개 앱·5개 산업·3개 OS의 세밀한 요소 찾기 | 고해상도 grounding 참고용. Android 중심 벤치마크로 분류하지 않음 |
-| [AMEX](https://arxiv.org/abs/2407.17490) | 2024, 110개 앱·104K 이상 screenshot | 요소 위치, 화면·요소의 기능 설명, 여러 단계 행동 | 좌표 외에 기능 설명을 추가하는 효과와 복잡한 행동 예측 비교 |
+| [Rico](https://doi.org/10.1145/3126594.3126651) | 2017, Android UI corpus | Screens, view hierarchies, and interaction material. Data originally for GUI design research | Background material for structure and pixel representations. Not interpreted as a full-task success-rate benchmark |
+| [ScreenSpot / SeeClick](https://arxiv.org/abs/2401.10935) | 2024, mobile, desktop, and web | Grounding that finds a location from a screenshot and an element instruction | A check that separates a wrong plan from a wrong click location. The mobile portion is tallied separately |
+| [ScreenSpot-Pro](https://arxiv.org/abs/2504.07981) | 2025, professional high-resolution GUI | Finding fine elements across 23 apps, 5 industries, and 3 OSes | Reference for high-resolution grounding. Not classified as an Android-centered benchmark |
+| [AMEX](https://arxiv.org/abs/2407.17490) | 2024, 110 apps and more than 104K screenshots | Element location, functional descriptions of screens and elements, and multi-step actions | The effect of adding a functional description beyond coordinates, and comparison of complex action prediction |
 
-### 2.2 기록된 화면에서 행동을 예측하는 데이터셋
+### 2.2 Datasets that predict an action from a recorded screen
 
-| 연구 | 규모·범위 | 정보와 주요 특징 | 평가 해석과 활용 |
+| Study | Scale and scope | Information and main features | Evaluation interpretation and use |
 | --- | --- | --- | --- |
-| [MoTIF](https://arxiv.org/abs/2104.08560) | 2021, 모바일 앱 작업 | 수행 가능한 지시뿐 아니라 불가능한 지시와 후속 질문 포함 | 작업의 실행 가능성·모호성에 필요한 정보 연구 |
-| [Android in the Wild, AITW](https://papers.nips.cc/paper/2023/hash/bbbb6308b402fe909c39dd29950c32e0-Abstract-Datasets_and_Benchmarks.html) | 2023, 약 715K episode·30K 고유 지시·Android 10–13·8개 기기 | 사람의 화면·행동 시연. 기기·OS·작업 변화 | 대규모 행동 학습·일반화. 참조 화면의 행동 일치가 실제 실행 성공을 보장하지 않음 |
-| [AndroidControl](https://arxiv.org/abs/2406.03679) | 2024, 15,283개 시연·833개 앱 | screenshot·접근성 트리·고수준 목표·단계별 저수준 지시. [공식 데이터 설명](https://github.com/google-research/google-research/tree/master/android_control) | 현재 저장소의 핵심 offline 기준. planning 부담과 grounding 부담, 픽셀·트리 조건을 나누기 좋음 |
-| [Android in the Zoo, AITZ](https://arxiv.org/abs/2403.02713) | 2024, 18,643 screen-action pair | 이전 행동·현재 화면·다음 행동의 생각을 표현하는 CoAT annotation | 화면 설명·이력·추론 annotation의 효과 비교. 생성된 설명과 실제 시스템 관측을 구분 |
-| [GUI Odyssey / GUIOdyssey](https://openaccess.thecvf.com/content/ICCV2025/papers/Lu_GUIOdyssey_A_Comprehensive_Dataset_for_Cross-App_GUI_Navigation_on_Mobile_ICCV_2025_paper.pdf) | 최초 2024, ICCV 2025판 8,334 episode·212개 앱·평균 15.3단계 | 여러 앱을 오가는 행동과 화면·이력에 관한 semantic annotation | 앱 사이 정보 유지와 긴 작업의 메모리 연구. 초기 arXiv의 7,735 episode·201개 앱과 버전을 섞지 않음 |
-| [Mobile-Bench-v2](https://arxiv.org/abs/2505.11891) | 2025 | offline 다중 경로 평가, 팝업·광고 noise, 모호한 지시와 Q&A | 한 가지 참조 경로의 한계를 보완. 이름의 v2가 online Android benchmark임을 뜻하지 않음 |
+| [MoTIF](https://arxiv.org/abs/2104.08560) | 2021, mobile app tasks | Includes impossible instructions and follow-up questions, not only feasible instructions | Study of the information needed for task feasibility and ambiguity |
+| [Android in the Wild, AITW](https://papers.nips.cc/paper/2023/hash/bbbb6308b402fe909c39dd29950c32e0-Abstract-Datasets_and_Benchmarks.html) | 2023, about 715K episodes, 30K unique instructions, Android 10–13, 8 devices | Human screen and action demonstrations. Device, OS, and task variation | Large-scale action learning and generalization. Matching the action on a reference screen does not guarantee real execution success |
+| [AndroidControl](https://arxiv.org/abs/2406.03679) | 2024, 15,283 demonstrations, 833 apps | Screenshot, accessibility tree, high-level goal, and step-level low-level instructions. [Official data description](https://github.com/google-research/google-research/tree/master/android_control) | The core offline baseline of the current repository. Well suited to separating planning load from grounding load, and pixel from tree conditions |
+| [Android in the Zoo, AITZ](https://arxiv.org/abs/2403.02713) | 2024, 18,643 screen-action pairs | CoAT annotation that expresses the thought of the previous action, the current screen, and the next action | Comparison of the effect of screen description, history, and reasoning annotation. Distinguish generated descriptions from real system observations |
+| [GUI Odyssey / GUIOdyssey](https://openaccess.thecvf.com/content/ICCV2025/papers/Lu_GUIOdyssey_A_Comprehensive_Dataset_for_Cross-App_GUI_Navigation_on_Mobile_ICCV_2025_paper.pdf) | First released 2024; ICCV 2025 version has 8,334 episodes, 212 apps, and 15.3 steps on average | Actions that move across several apps, and semantic annotation of screens and history | Study of keeping information between apps and of memory for long tasks. The early arXiv’s 7,735 episodes and 201 apps are not mixed with this version |
+| [Mobile-Bench-v2](https://arxiv.org/abs/2505.11891) | 2025 | Offline multi-path evaluation, popup and ad noise, and ambiguous instructions and Q&A | Complements the limit of a single reference path. The v2 in the name does not mean it is an online Android benchmark |
 
-이 데이터셋들은 **지금 주어진 상태에서 어떤 행동을 골라야 하는가**를 평가하는 데 적합하다. 반면 행동 후 입력이 전달됐는지, 화면이 언제 갱신됐는지, 잘못된 상태에서 복구하는지는 실제 실행 환경이 필요하다.
+These datasets are suited to evaluating **which action should be chosen in the state given now**. Whether input was delivered after the action, when the screen was updated, and whether recovery from a wrong state happens require a real execution environment.
 
-### 2.3 실제 Android에서 실행하는 벤치마크
+### 2.3 Benchmarks that execute on real Android
 
-| 연구 | 공개·규모 | 환경과 평가 | 장점·제약 및 프로젝트 적합성 |
+| Study | Release and scale | Environment and evaluation | Strengths, limits, and fit for the project |
 | --- | --- | --- | --- |
-| [AndroidWorld](https://arxiv.org/abs/2405.14573) | 2024, 116개 task·20개 앱 | Android 13 에뮬레이터, 매개변수화한 초기화·목표, 시스템 상태 기반 판정 | 재현 가능한 전체 작업 성공률의 주 기준. screenshot·접근성 트리 지원. 고정 앱·OS와 제한된 업무 분포 |
-| [AndroidLab](https://arxiv.org/abs/2410.24024) | 2024, 138개 task·9개 앱 | 고정 AVD, text와 multimodal agent에 공통 행동 공간 | 관찰 modality와 모델 비교에 적합. 앱 수와 환경 다양성의 한계 |
-| [SPA-Bench](https://arxiv.org/abs/2410.15164) | 2024 / ICLR 2025, 340개 task | 영어·중국어, 단일 앱과 여러 앱, 여러 agent의 통합 실행·자동 판정 | 성공뿐 아니라 종료 오류·시간·비용을 비교. 외부 앱과 평가기의 오차 관리 필요. [공식 구성](https://ai-agents-2030.github.io/SPA-Bench/) |
-| [LlamaTouch](https://arxiv.org/abs/2404.16054) | 2024 / UIST 2024, 496개 task | 실제 모바일 실행, screenshot·트리의 필수 상태 annotation과 다단계 matching | 참조 행동과 달라도 필요한 상태에 도달한 경로를 인정. annotation 비용·판정 범위가 있음 |
-| [MobileAgentBench](https://arxiv.org/abs/2406.08184) | 2024, 100개 task·10개 오픈소스 앱 | 난도별 작업과 자동 평가 | 비교적 작은 자동 실행·평가 기준. Mobile-Bench와 별개 |
-| [AndroidArena](https://arxiv.org/abs/2402.06596) | 2024 / KDD 2024 | 앱 간 협력·사용자 제약, 비유일한 정답을 고려한 평가 | understanding·reasoning·exploration·reflection 실패 분류의 근거 |
-| [B-MoCA](https://arxiv.org/abs/2404.16660v3) | 2024, 2025 v3는 131개 일상 task | UI 배치·언어 등 기기 구성 randomization | 추가 정보가 특정 배치나 언어에만 유효한지 검사. 초기판의 60개와 구분 |
+| [AndroidWorld](https://arxiv.org/abs/2405.14573) | 2024, 116 tasks, 20 apps | Android 13 emulator, parameterized initialization and goals, judgment based on system state | The main baseline for a reproducible full-task success rate. Screenshot and accessibility tree supported. A fixed set of apps and OS, and a limited task distribution |
+| [AndroidLab](https://arxiv.org/abs/2410.24024) | 2024, 138 tasks, 9 apps | A fixed AVD and an action space shared by text and multimodal agents | Suited to comparing observation modality and models. Limited number of apps and environmental diversity |
+| [SPA-Bench](https://arxiv.org/abs/2410.15164) | 2024 / ICLR 2025, 340 tasks | English and Chinese, single app and several apps, integrated execution and automatic judgment of several agents | Compares termination errors, time, and cost as well as success. Error of external apps and of the evaluator must be managed. [Official setup](https://ai-agents-2030.github.io/SPA-Bench/) |
+| [LlamaTouch](https://arxiv.org/abs/2404.16054) | 2024 / UIST 2024, 496 tasks | Real mobile execution, essential-state annotation of screenshots and trees, and multi-stage matching | Accepts a path that reached the required state even if it differs from the reference action. Annotation cost and judgment scope exist |
+| [MobileAgentBench](https://arxiv.org/abs/2406.08184) | 2024, 100 tasks, 10 open-source apps | Tasks by difficulty and automatic evaluation | A relatively small automatic execution and evaluation baseline. Separate from Mobile-Bench |
+| [AndroidArena](https://arxiv.org/abs/2402.06596) | 2024 / KDD 2024 | Cooperation across apps and user constraints; evaluation that considers non-unique correct answers | A basis for classifying understanding, reasoning, exploration, and reflection failures |
+| [B-MoCA](https://arxiv.org/abs/2404.16660v3) | 2024; the 2025 v3 has 131 everyday tasks | Randomization of device configuration such as UI layout and language | Checks whether added information is valid only for a particular layout or language. Distinguished from the early version’s 60 tasks |
 
-AndroidWorld의 환경은 screenshot과 접근성 트리를 모두 제공하며, M3A는 화면 전후 비교와 reflection을 사용한다. 따라서 **“기존 연구는 행동 후 결과를 보지 않는다”는 설명은 부정확하다.** 차별화하려면 화면으로 추정한 결과와 input/render 계층에서 직접 얻은 실행 근거의 차이를 검증해야 한다. [AndroidWorld §3.2·§4.1·Appendix C](https://arxiv.org/html/2405.14573v5)
+AndroidWorld’s environment provides both a screenshot and an accessibility tree, and M3A uses before-and-after screen comparison and reflection. The claim that **“existing work does not look at the result after an action” is therefore inaccurate.** To differentiate, the difference between a result estimated from the screen and execution evidence obtained directly from the input and render layers must be validated. [AndroidWorld §3.2, §4.1, and Appendix C](https://arxiv.org/html/2405.14573v5)
 
-### 2.4 현실성·일반화·도구 사용을 확장하는 벤치마크
+### 2.4 Benchmarks that extend realism, generalization, and tool use
 
-| 연구 | 공개·규모 | 추가로 평가하는 능력 | 활용 시 주의할 점 |
+| Study | Release and scale | Additional capability evaluated | Points to watch when using it |
 | --- | --- | --- | --- |
-| [Mobile-Bench](https://aclanthology.org/2024.acl-long.478/) | ACL 2024, 832개 entry·103개 API | GUI와 API 병용, 단일·다중 앱 계획, CheckPoint 평가 | GUI 행동만 가능한 agent와 권한을 맞춰야 함 |
-| [MobileWorld](https://arxiv.org/abs/2512.19432) | 2025, 201개 task·20개 앱 | 긴 작업·앱 간 협력·사용자와 대화·MCP 도구. 통제 가능한 앱·백엔드로 판정 | 전체 benchmark와 GUI-only subset을 구별. 평가용 DB 접근을 agent 입력으로 누출하지 않음 |
-| [MobileSafetyBench](https://arxiv.org/abs/2410.17520) | 2024, 2026 개정판 | 부작용·오용·간접 prompt injection 등 | 성공 여부와 별도로 금지된 변경·지시 준수 평가에 참고 |
-| [VenusBench-Mobile](https://arxiv.org/abs/2604.06182) | 2026 | 사용자 의도 중심 작업, 능력별 실패 진단, 환경 변화 | perception·memory가 실패에 미치는 영향을 진단하는 직접 관련 연구 |
-| [AndroidDaily](https://arxiv.org/abs/2605.27761) | 2026, 350개 task·94개 앱 | 실제 폐쇄형 앱, 외부에서 관찰 가능한 기준을 쓰는 GRADE 평가 | 상용 앱으로 확장할 때 유용. VLM 기반 판정을 DB 기반의 결정적 정답과 동일시하지 않음 |
-| [AnyAppBench](https://arxiv.org/abs/2609.34139) | 2026, 100개 template·52개 앱·520개 task–app pair | 목표를 고정하고 같은 기능의 다른 앱으로 이동 | 앱 암기와 목표 이해를 분리. sub-goal 제공만으로 일반화 격차가 해소되지 않음을 보고 |
+| [Mobile-Bench](https://aclanthology.org/2024.acl-long.478/) | ACL 2024, 832 entries, 103 APIs | Combined GUI and API use, single-app and multi-app planning, and CheckPoint evaluation | Authority must be aligned with an agent that can perform only GUI actions |
+| [MobileWorld](https://arxiv.org/abs/2512.19432) | 2025, 201 tasks, 20 apps | Long tasks, cooperation across apps, dialogue with the user, and MCP tools. Judgment with controllable apps and a backend | Distinguish the full benchmark from the GUI-only subset. Do not leak evaluator DB access as agent input |
+| [MobileSafetyBench](https://arxiv.org/abs/2410.17520) | 2024, 2026 revision | Side effects, misuse, indirect prompt injection, and similar cases | Reference for evaluating forbidden changes and instruction following separately from success |
+| [VenusBench-Mobile](https://arxiv.org/abs/2604.06182) | 2026 | Tasks centered on user intent, failure diagnosis by capability, and environmental change | Directly related work for diagnosing how perception and memory affect failure |
+| [AndroidDaily](https://arxiv.org/abs/2605.27761) | 2026, 350 tasks, 94 apps | Real closed apps, and GRADE evaluation that uses criteria observable from outside | Useful when extending to commercial apps. A VLM-based judgment is not equated with a deterministic DB-based correct answer |
+| [AnyAppBench](https://arxiv.org/abs/2609.34139) | 2026, 100 templates, 52 apps, 520 task–app pairs | The goal is fixed and the task moves to a different app with the same function | Separates memorizing an app from understanding a goal. Reports that providing subgoals alone does not close the generalization gap |
 
-MobileWorld는 오픈소스 대체 앱과 백엔드 접근으로 평가를 통제한다. AndroidDaily는 폐쇄형 앱의 내부 상태를 읽기 어려워 외부 지침과 시각적 실행 궤적으로 판단한다. 두 방식은 재현성과 현실성의 서로 다른 선택이다. [MobileWorld](https://arxiv.org/abs/2512.19432), [AndroidDaily](https://arxiv.org/abs/2605.27761)
+MobileWorld controls evaluation with open-source replacement apps and backend access. AndroidDaily judges from external guidance and a visual execution trace because the internal state of closed apps is hard to read. The two methods are different choices between reproducibility and realism. [MobileWorld](https://arxiv.org/abs/2512.19432), [AndroidDaily](https://arxiv.org/abs/2605.27761)
 
-### 2.5 환경 구축과 대규모 학습 인프라
+### 2.5 Environment construction and large-scale learning infrastructure
 
-| 연구 | 성격 | 프로젝트와의 관계 |
+| Study | Character | Relation to the project |
 | --- | --- | --- |
-| [AndroidEnv](https://arxiv.org/abs/2105.13231) | 2021, Android emulator 기반 RL 플랫폼·터치 인터페이스 | 실행 환경의 기반 연구. 그 자체와 AndroidWorld의 작업 집합을 구분 |
-| [Mobile-Env](https://github.com/X-LANCE/Mobile-Env) | 2024, 통제·재현 가능한 Android GUI benchmark 구축 toolkit | 중간 지시·보상과 동적 콘텐츠의 재현 방법 참고 |
-| [MobileGym](https://arxiv.org/abs/2605.26114v3) | 2026, browser-hosted 모바일 환경, 416개 task template·28개 앱 | 구조화한 JSON 상태로 결정적 평가·병렬 RL. 실제 Android input/render stack 연구는 별도 필요 |
-| [MobileGym++ / OpenMobile-2](https://arxiv.org/abs/2610.14157) | 2026, 상용 앱을 모사한 환경·Android 환경·GUI와 app-native tool 병용 | GUI-only와 도구 병용을 같은 task suite에서 비교하는 설계 참고 |
+| [AndroidEnv](https://arxiv.org/abs/2105.13231) | 2021, an RL platform and touch interface based on the Android emulator | Foundational work on the execution environment. Distinguish it from AndroidWorld’s task set |
+| [Mobile-Env](https://github.com/X-LANCE/Mobile-Env) | 2024, a toolkit for building a controllable and reproducible Android GUI benchmark | Reference for intermediate instructions, reward, and how to reproduce dynamic content |
+| [MobileGym](https://arxiv.org/abs/2605.26114v3) | 2026, a browser-hosted mobile environment, 416 task templates, 28 apps | Deterministic evaluation and parallel RL with structured JSON state. Study of the real Android input and render stack is still required separately |
+| [MobileGym++ / OpenMobile-2](https://arxiv.org/abs/2610.14157) | 2026, an environment that imitates commercial apps, an Android environment, and combined use of GUI and app-native tools | A design reference for comparing GUI-only and combined tool use on the same task suite |
 
-모바일처럼 보이는 UI에서 높은 점수를 받았다는 사실만으로 실제 Android 입력 전달·창 전환·렌더링 지연을 해결했다고 볼 수는 없다. 시뮬레이터와 실제 기기 성능을 분리해야 한다.
+A high score on a UI that only looks mobile does not mean that real Android input delivery, window transitions, and rendering delay have been solved. Simulator performance and physical-device performance must be separated.
 
-## 3. GUI agent와 mobile-use agent
+## 3. GUI agents and mobile-use agents
 
-### 3.1 시연과 앱 메모리를 사용하는 계열
+### 3.1 The line that uses demonstrations and app memory
 
-| 연구 | 연도·학회 | 관찰과 추가 정보 | 핵심 방식과 비교 의미 |
+| Study | Year and venue | Observation and added information | Core method and comparison meaning |
 | --- | --- | --- | --- |
-| [SUGILITE](https://www.cs.cmu.edu/~NatProg/papers/p6038-li-Sugilite-CHI2017.pdf) | CHI 2017 | 자연어·사용자 시연·Android 접근성 UI hierarchy | 시연을 변수화한 자동화로 일반화. 사용 이력 재활용의 초기 직접 관련 연구 |
-| [AutoDroid](https://arxiv.org/abs/2308.15272) | 2023 / MobiCom 2024 | 간결한 UI 표현 + 탐색으로 얻은 UI Transition Graph와 앱 메모리 | 앱별 지식과 simulated task를 제공. 정보 추가 ablation의 필수 비교 대상 |
-| [MobileGPT](https://arxiv.org/abs/2312.03003) | 2023 / MobiCom 2024 | 접근성 트리의 HTML 표현 + 화면·sub-task·행동의 계층형 앱 메모리 | explore–select–derive–recall. 사용자 사용 모니터와 탐색을 통한 지식 수집, 절차 재사용 |
-| [AppAgent](https://arxiv.org/abs/2312.13771) | 2023 / CHI 2025 | screenshot + XML 요소 기반 번호 표시 + 탐색·사람 시연의 지식 문서 | 탐색/시연 단계와 실행 단계 분리. 순수 screenshot-only 기준으로 분류하면 안 됨 |
-| [AutoDroid-V2](https://arxiv.org/abs/2412.18116) | 2024 / MobiSys 2025 | 앱별 fine-grained API 문서와 합성 task sample | 온디바이스 SLM이 여러 단계 스크립트를 생성하고 interpreter가 실행. 추가 정보와 실행 구조가 함께 바뀜 |
-| [Mobile-Agent-E](https://arxiv.org/abs/2501.11733) | 2025 | 시각 관찰·실행 이력 + 장기 메모리 Tips와 Shortcuts | manager·perceptor·operator·reflector·notetaker, 과거 경험의 재사용 |
+| [SUGILITE](https://www.cs.cmu.edu/~NatProg/papers/p6038-li-Sugilite-CHI2017.pdf) | CHI 2017 | Natural language, user demonstration, and the Android accessibility UI hierarchy | Generalization by turning a demonstration into parameterized automation. Early directly related work on reusing usage history |
+| [AutoDroid](https://arxiv.org/abs/2308.15272) | 2023 / MobiCom 2024 | A concise UI representation plus a UI Transition Graph and app memory obtained by exploration | Provides per-app knowledge and simulated tasks. A required comparison target for information-addition ablations |
+| [MobileGPT](https://arxiv.org/abs/2312.03003) | 2023 / MobiCom 2024 | An HTML representation of the accessibility tree plus hierarchical app memory of screens, subtasks, and actions | explore–select–derive–recall. Knowledge collection through a user-usage monitor and exploration, and procedure reuse |
+| [AppAgent](https://arxiv.org/abs/2312.13771) | 2023 / CHI 2025 | Screenshot plus numbered marks based on XML elements, plus knowledge documents from exploration and human demonstration | Exploration and demonstration stages separated from the execution stage. Must not be classified as a pure screenshot-only baseline |
+| [AutoDroid-V2](https://arxiv.org/abs/2412.18116) | 2024 / MobiSys 2025 | Per-app fine-grained API documents and synthetic task samples | An on-device SLM generates a multi-step script and an interpreter executes it. Added information and execution structure change together |
+| [Mobile-Agent-E](https://arxiv.org/abs/2501.11733) | 2025 | Visual observation and execution history plus long-term memory Tips and Shortcuts | manager, perceptor, operator, reflector, and notetaker; reuse of past experience |
 
-**가장 가까운 선행연구는 AutoDroid·MobileGPT·AppAgent·Mobile-Agent-E이다.** “사용 trace를 저장해 다음 task에 제공한다”는 범위만으로는 이들과의 차이가 충분하지 않다. 비교할 정보는 UI 수준의 절차 기억과 OS 실행 경로의 관측을 나눠 정의해야 한다.
+**The closest prior work is AutoDroid, MobileGPT, AppAgent, and Mobile-Agent-E.** The scope “store a usage trace and provide it to the next task,” by itself, is not a sufficient difference from them. The information to compare must be defined by separating UI-level procedural memory from observation of the OS execution path.
 
-AutoDroid의 DroidTask는 158개 task·13개 앱으로 소개되지만, 논문 §6의 completion rate는 참조 UI sequence에서 모든 행동을 맞히는 기준이다. 그 71.3%를 AndroidWorld의 실제 최종 상태 성공률과 직접 비교하면 안 된다. [AutoDroid §5–§6](https://arxiv.org/html/2308.15272)
+AutoDroid’s DroidTask is introduced as 158 tasks and 13 apps, but the completion rate in paper §6 is the criterion of matching every action in the reference UI sequence. That 71.3% must not be compared directly with AndroidWorld’s real final-state success rate. [AutoDroid §5–§6](https://arxiv.org/html/2308.15272)
 
-### 3.2 범용 모델에 관찰·계획·reflection을 결합하는 계열
+### 3.2 The line that combines observation, planning, and reflection with a general model
 
-| 연구 | 연도 | 관찰·추가 정보 | 주요 분류 |
+| Study | Year | Observation and added information | Main classification |
 | --- | --- | --- | --- |
-| [Mobile-Agent](https://arxiv.org/abs/2401.16158) | 2024 | screenshot에서 OCR·시각 도구로 텍스트와 아이콘 파악 | vision-centric perception·계획·실행, XML 의존을 줄인 접근 |
-| [Mobile-Agent-v2](https://arxiv.org/abs/2406.01014) | 2024 | 시각 관찰·이력·역할별 메모리 | planning·decision·reflection을 나누는 협력 framework |
-| [M3A / T3A](https://arxiv.org/html/2405.14573v5) | 2024 | M3A는 screenshot·SoM·접근성 요소·reflection, text variant는 접근성 표현 | 동일 환경에서 픽셀·구조·reflection을 비교할 기준 |
-| [MobileUse, MadeAgents](https://arxiv.org/abs/2507.16853) | 2025 / NeurIPS 2025 | 현재 화면·진행 요약·필요시 reflection·사전 탐색 지식 | 행동부터 전체 task까지 여러 시간 범위의 오류 탐지·복구. [학회판](https://proceedings.neurips.cc/paper_files/paper/2025/hash/3994410d63ec68ce9a66011a34c9a2c4-Abstract-Conference.html) |
-| [Agent S2](https://arxiv.org/abs/2504.00906) | 2025 | 관찰에 따른 계층적 계획 + 전문 grounding 모델 | generalist–specialist 구성. AndroidWorld로도 전이 평가한 범용 GUI framework |
-| [Minitap mobile-use](https://arxiv.org/abs/2602.07787v2) | 2026 | 상태 capture·sub-goal 추적·입력 텍스트 재확인·기기 근거로 목표 검증 | 여러 LLM 역할과 결정적 노드를 결합한 운영 framework |
+| [Mobile-Agent](https://arxiv.org/abs/2401.16158) | 2024 | Text and icons identified from a screenshot with OCR and visual tools | Vision-centric perception, planning, and execution; an approach that reduces dependence on XML |
+| [Mobile-Agent-v2](https://arxiv.org/abs/2406.01014) | 2024 | Visual observation, history, and per-role memory | A cooperative framework that separates planning, decision, and reflection |
+| [M3A / T3A](https://arxiv.org/html/2405.14573v5) | 2024 | M3A uses screenshot, SoM, accessibility elements, and reflection; the text variant uses an accessibility representation | A baseline for comparing pixels, structure, and reflection in the same environment |
+| [MobileUse, MadeAgents](https://arxiv.org/abs/2507.16853) | 2025 / NeurIPS 2025 | The current screen, a progress summary, reflection when needed, and knowledge from prior exploration | Error detection and recovery across several time ranges, from an action up to the whole task. [Venue version](https://proceedings.neurips.cc/paper_files/paper/2025/hash/3994410d63ec68ce9a66011a34c9a2c4-Abstract-Conference.html) |
+| [Agent S2](https://arxiv.org/abs/2504.00906) | 2025 | Hierarchical planning according to the observation plus a specialist grounding model | A generalist–specialist composition. A general GUI framework also evaluated by transfer to AndroidWorld |
+| [Minitap mobile-use](https://arxiv.org/abs/2602.07787v2) | 2026 | State capture, subgoal tracking, rechecking input text, and goal verification from device evidence | An operations framework that combines several LLM roles with deterministic nodes |
 
-**MadeAgents의 MobileUse와 Minitap의 mobile-use는 별개 프로젝트다.** 같은 이름으로 논문·점수·구현을 합치지 않는다. [MadeAgents 논문](https://arxiv.org/abs/2507.16853), [Minitap 논문](https://arxiv.org/abs/2602.07787v2)
+**MadeAgents’ MobileUse and Minitap’s mobile-use are separate projects.** Papers, scores, and implementations are not merged under the same name. [MadeAgents paper](https://arxiv.org/abs/2507.16853), [Minitap paper](https://arxiv.org/abs/2602.07787v2)
 
-### 3.3 GUI 특화 모델과 학습 중심 계열
+### 3.3 GUI-specialized models and the learning-centered line
 
-| 연구 | 최초 공개 | 주된 기여 | 비교할 때의 역할 |
+| Study | First release | Main contribution | Role when comparing |
 | --- | --- | --- | --- |
-| [CogAgent](https://arxiv.org/abs/2312.08914) | 2023 | 고해상도 screenshot 이해·GUI navigation | 시각 관찰을 직접 사용하는 초기 특화 모델 |
-| [SeeClick](https://arxiv.org/abs/2401.10935) | 2024 | screenshot-only GUI grounding 사전학습 | planner가 지정한 목표 요소를 좌표로 찾는 기준 |
-| [UGround](https://arxiv.org/abs/2410.05243) | 2024 | 다양한 플랫폼의 대규모 시각 grounding 데이터·모델 | grounder를 교체해 위치 찾기의 영향 분리 |
-| [OS-Atlas](https://arxiv.org/abs/2410.23218) | 2024 | cross-platform grounding·action 모델과 데이터 | 보지 못한 UI로의 일반화 비교 |
-| [ShowUI](https://arxiv.org/abs/2411.17465) | 2024 | 2B VLA, visual token 선택·화면/행동 이력 | 작은 시각 모델의 효율·이력 표현 기준 |
-| [AutoGLM](https://arxiv.org/abs/2411.00820) | 2024 | 계획과 grounding을 나누는 intermediate interface·환경 학습 | 정보 표현과 정책 학습의 영향을 구분할 참고 |
-| [UI-TARS](https://arxiv.org/abs/2501.12326) | 2025 | screenshot을 입력으로 행동·명시적 추론을 생성하는 native agent | 강한 시각 agent baseline. 모델 크기·버전·step budget 고정 필요 |
-| [InfiGUI-R1](https://arxiv.org/abs/2504.14239) | 2025 | reasoning distillation + sub-goal·오류 복구 RL | 현재 저장소가 쓰는 AndroidControl 공개 평가 프로토콜의 출처 |
-| [AgentCPM-GUI](https://arxiv.org/abs/2506.01391) | 2025 | 8B 모바일 agent, grounding·SFT·GRPO·간결한 행동 공간 | 작은 모델과 제한된 출력으로 모바일 실행을 개선하는 방향 |
-| [Ferret-UI](https://arxiv.org/abs/2404.05719) / [Ferret-UI 2](https://arxiv.org/abs/2410.18967) | 2024 | referring·grounding·UI reasoning, 여러 플랫폼으로 확장 | UI 이해 모델과 전체 작업 실행 agent를 구분하는 사례 |
-| [Ferret-UI Lite](https://arxiv.org/abs/2509.26539) | 2025 | 3B end-to-end agent, 데이터 구성·visual tool·RL | 온디바이스 규모에서 시각 정보의 효과를 볼 기준 |
-| [GUI-Owl / Mobile-Agent-v3](https://arxiv.org/abs/2508.15144) | 2025 | 학습된 foundation model과 이를 사용하는 agent framework | 단일 모델 성능과 framework 효과를 분리할 사례 |
-| [GUI-Owl-1.5 / Mobile-Agent-v3.5](https://arxiv.org/abs/2602.16855) | 2026 | 여러 크기의 모델, 도구·메모리·다중 플랫폼 RL | 작은 모델부터 큰 모델까지 정보 효과가 유지되는지 비교할 후보 |
-| [MAI-UI](https://arxiv.org/abs/2512.22047) | 2025 | 사용자 대화·MCP·기기/클라우드 협업·online RL | GUI-only를 넘는 실행 권한·사용자 정보의 효과 |
-| [Qwen-UI-Agent](https://arxiv.org/abs/2607.28227) | 2026 | 실제 기기 runtime, GUI·CLI 통합, 긴 작업 학습 | 최근 mobile-use 성능과 권한 확장의 참고. GUI-only 결과와 분리 |
-| [OpenMobile-2](https://arxiv.org/abs/2610.14157) | 2026 | 공개 학습 환경·recipe, GUI와 app-native tool 결합 | 환경·학습 데이터·도구 접근의 효과를 비교할 후보 |
+| [CogAgent](https://arxiv.org/abs/2312.08914) | 2023 | High-resolution screenshot understanding and GUI navigation | An early specialized model that uses visual observation directly |
+| [SeeClick](https://arxiv.org/abs/2401.10935) | 2024 | Screenshot-only GUI grounding pretraining | A baseline that finds, as coordinates, the target element specified by the planner |
+| [UGround](https://arxiv.org/abs/2410.05243) | 2024 | Large-scale visual grounding data and models across platforms | Separates the effect of locating by swapping the grounder |
+| [OS-Atlas](https://arxiv.org/abs/2410.23218) | 2024 | A cross-platform grounding and action model, and data | Comparison of generalization to unseen UIs |
+| [ShowUI](https://arxiv.org/abs/2411.17465) | 2024 | A 2B VLA, visual-token selection, and screen and action history | A baseline for efficiency and history representation of a small visual model |
+| [AutoGLM](https://arxiv.org/abs/2411.00820) | 2024 | An intermediate interface that separates planning from grounding, and environment learning | A reference for separating the effect of information representation from policy learning |
+| [UI-TARS](https://arxiv.org/abs/2501.12326) | 2025 | A native agent that takes a screenshot and generates actions and explicit reasoning | A strong visual-agent baseline. Model size, version, and step budget must be fixed |
+| [InfiGUI-R1](https://arxiv.org/abs/2504.14239) | 2025 | Reasoning distillation plus RL for subgoals and error recovery | The source of the public AndroidControl evaluation protocol used by the current repository |
+| [AgentCPM-GUI](https://arxiv.org/abs/2506.01391) | 2025 | An 8B mobile agent, grounding, SFT, GRPO, and a compact action space | A direction that improves mobile execution with a small model and limited output |
+| [Ferret-UI](https://arxiv.org/abs/2404.05719) / [Ferret-UI 2](https://arxiv.org/abs/2410.18967) | 2024 | Referring, grounding, and UI reasoning, extended to several platforms | An example that distinguishes a UI-understanding model from a full-task execution agent |
+| [Ferret-UI Lite](https://arxiv.org/abs/2509.26539) | 2025 | A 3B end-to-end agent, data composition, visual tools, and RL | A baseline for seeing the effect of visual information at on-device scale |
+| [GUI-Owl / Mobile-Agent-v3](https://arxiv.org/abs/2508.15144) | 2025 | A trained foundation model and an agent framework that uses it | An example that separates single-model performance from framework effect |
+| [GUI-Owl-1.5 / Mobile-Agent-v3.5](https://arxiv.org/abs/2602.16855) | 2026 | Models of several sizes, and RL for tools, memory, and multiple platforms | A candidate for comparing whether the information effect holds from small models to large models |
+| [MAI-UI](https://arxiv.org/abs/2512.22047) | 2025 | User dialogue, MCP, device and cloud cooperation, and online RL | The effect of execution authority and user information beyond GUI-only |
+| [Qwen-UI-Agent](https://arxiv.org/abs/2607.28227) | 2026 | A real-device runtime, integrated GUI and CLI, and long-task learning | A reference for recent mobile-use performance and expanded authority. Separated from GUI-only results |
+| [OpenMobile-2](https://arxiv.org/abs/2610.14157) | 2026 | A public learning environment and recipe, combining GUI and app-native tools | A candidate for comparing the effect of environment, training data, and tool access |
 
-SFT/RL과 screenshot-only는 서로 대립하는 분류가 아니다. 전자는 **정책을 어떻게 학습했는지**, 후자는 **실행 시 무엇을 관측하는지**에 대한 분류다. 또한 모델이 과거 화면을 입력받으면 screenshot 기반이어도 시간 정보는 사용한다.
+SFT/RL and screenshot-only are not opposing classifications. The former classifies **how the policy was learned**, and the latter classifies **what is observed at execution time**. Also, if the model receives past screens as input, it uses temporal information even when it is screenshot-based.
 
-### 3.4 후보 행동을 검증하는 계열과 실행 도구
+### 3.4 The line that verifies candidate actions, and execution tools
 
-| 연구·프로젝트 | 성격 | 이 프로젝트와의 관계 |
+| Study or project | Character | Relation to this project |
 | --- | --- | --- |
-| [V-Droid](https://doi.org/10.1145/3795866.3796681) | 2025 preprint / MobiCom 2026, LLM이 후보 행동을 평가하는 verifier 중심 agent | 매번 긴 행동 문장을 생성하는 비용을 줄이는 방향. 후보 평가와 실제 입력 성공 검증은 다른 문제 |
-| [Droidrun](https://droidrun.ai/) | 공개 모바일 자동화 framework·기기 연결 계층 | 실제 agent를 연결하는 engineering 비교 대상. 특정 backbone·release를 고정해 평가해야 함 |
-| [Minitap mobile-use 구현](https://github.com/minitap-ai/mobile-use) | 모델 선택이 가능한 Android·iOS 자동화 software | 접근성 기반 UI 활용과 운영 검증의 비교. 공식 README 기준 실물 iOS는 지원 대상이 아니고 iOS simulator를 지원 |
+| [V-Droid](https://doi.org/10.1145/3795866.3796681) | 2025 preprint / MobiCom 2026, a verifier-centered agent in which an LLM scores candidate actions | A direction that reduces the cost of generating a long action sentence every time. Scoring candidates and verifying real input success are different problems |
+| [Droidrun](https://droidrun.ai/) | A public mobile-automation framework and device-connection layer | An engineering comparison target for connecting a real agent. A specific backbone and release must be fixed for evaluation |
+| [Minitap mobile-use implementation](https://github.com/minitap-ai/mobile-use) | Android and iOS automation software with a selectable model | Comparison of accessibility-based UI use and operational verification. Per the official README, physical iOS is not a supported target and the iOS simulator is supported |
 
-V-Droid의 학회 논문은 **decision 0.7초와 step 4.3초**를 구별한다. 모델 판단 지연과 관찰·행동을 포함한 전체 지연을 섞지 않는 보고 방식이 필요하다. [V-Droid 학회 PDF](https://chrisplus.me/assets/pdf/mobicom26-vdroid.pdf)
+V-Droid’s venue paper distinguishes **decision 0.7 seconds and step 4.3 seconds**. A reporting method is needed that does not mix model-judgment latency with the full latency that includes observation and action. [V-Droid venue PDF](https://chrisplus.me/assets/pdf/mobicom26-vdroid.pdf)
 
-## 4. 현재 성능을 해석하는 방법
+## 4. How to interpret current performance
 
-다음은 **저자 보고 수치의 사례**이며 동일 조건으로 재평가한 순위표가 아니다. 최신 모델의 모든 결과를 망라하지 않는다.
+The following are **examples of author-reported numbers**, not a ranking table re-evaluated under identical conditions. They do not cover every result of the latest models.
 
-| 출처·버전 | 보고 결과 | 의미·제약 |
+| Source and version | Reported result | Meaning and constraint |
 | --- | --- | --- |
-| [AndroidWorld 논문](https://arxiv.org/abs/2405.14573v5) | 원 논문의 best agent 30.6% | 환경 공개 당시 결과. 2026년 현 수준으로 인용하면 안 됨 |
-| [UI-TARS 원 논문](https://arxiv.org/abs/2501.12326) | AndroidWorld 46.6% | 2025 native visual agent 사례. 원 논문의 모델 구성과 예산에 귀속 |
-| [MobileUse](https://arxiv.org/abs/2507.16853) | AndroidWorld 62.9%, AndroidLab 44.2% | 같은 framework라도 환경에 따라 결과가 달라짐 |
-| [Ferret-UI Lite](https://arxiv.org/abs/2509.26539) | 3B, AndroidWorld 28.0% | 작은 모델의 배포·정보 연구를 큰 클라우드 agent 수치와 구분 |
-| [MAI-UI](https://arxiv.org/abs/2512.22047) | AndroidWorld 76.7%, MobileWorld 41.7% | 단순 benchmark의 개선이 더 복잡한 작업의 동일 성공률을 뜻하지 않음 |
-| [Minitap v2, 2026-11-16](https://arxiv.org/abs/2602.07787v2) | held-out 3개 seed에서 pass@3 100.0%, 평균 성공률 98.0%, pass^3 94.0% | 적어도 한 번 성공·평균·모두 성공을 구분. 제목의 100%를 단일 시도 성공률로 쓰지 않음 |
-| [Qwen-UI-Agent, 2026-07](https://arxiv.org/abs/2607.28227) | MobileWorld **GUI-only subset** 82.1% (50-step), MobileWorld-Real 92.2%, AndroidDaily 97.5% | 최근 저자 보고 사례. 실기기는 env_error를 분모에서 제외하고 VLM judge 사용. GUI·CLI·batch action 등 평가별 harness와 허용 권한 확인 필요 |
+| [AndroidWorld paper](https://arxiv.org/abs/2405.14573v5) | Best agent in the original paper, 30.6% | A result from when the environment was released. It should not be cited as the 2026 level |
+| [UI-TARS original paper](https://arxiv.org/abs/2501.12326) | AndroidWorld 46.6% | A 2025 native visual agent example. Attributed to the original paper’s model configuration and budget |
+| [MobileUse](https://arxiv.org/abs/2507.16853) | AndroidWorld 62.9%, AndroidLab 44.2% | Even the same framework produces different results depending on the environment |
+| [Ferret-UI Lite](https://arxiv.org/abs/2509.26539) | 3B, AndroidWorld 28.0% | Deployment and information research on a small model is kept distinct from large cloud-agent numbers |
+| [MAI-UI](https://arxiv.org/abs/2512.22047) | AndroidWorld 76.7%, MobileWorld 41.7% | An improvement on a simpler benchmark does not mean the same success rate on a more complex task |
+| [Minitap v2, 2026-11-16](https://arxiv.org/abs/2602.07787v2) | pass@3 100.0%, mean success rate 98.0%, and pass^3 94.0% on 3 held-out seeds | Distinguish success at least once, the mean, and success on every run. The 100% in the title is not used as a single-attempt success rate |
+| [Qwen-UI-Agent, 2026-07](https://arxiv.org/abs/2607.28227) | MobileWorld **GUI-only subset** 82.1% (50-step), MobileWorld-Real 92.2%, AndroidDaily 97.5% | A recent author-reported example. On physical devices, env_error is excluded from the denominator and a VLM judge is used. The harness and allowed authority of each evaluation, including GUI, CLI, and batch action, must be checked |
 
-따라서 연구 질문 1은 “현재 성공률은 몇 %인가”보다 **고정한 모델·정보·권한·예산에서, 어떤 유형의 작업이 얼마나 자주 실패하는가**로 구체화하는 편이 좋다.
+Research question 1 is therefore better made concrete as **how often which types of task fail, under a fixed model, information, authority, and budget**, rather than as “what is the current success rate in percent.”
 
-실험 결과에는 최소한 모델 checkpoint와 추론 설정, 화면·트리 입력 범위, 행동 종류, 사전 탐색·시연·메모리 여부, task/seed, 앱·Android 버전, step·시간·재시도 예산, 성공 판정 방식을 기록한다. pass@1과 pass@k를 별도로 보고하고, 한 번의 평균 성능과 반복 실행의 신뢰도를 나눠 본다.
+An experimental result records at least the model checkpoint and inference settings, the screen and tree input scope, the action kinds, whether prior exploration, demonstration, or memory was used, the task and seed, the app and Android version, the step, time, and retry budget, and the success-judgment method. pass@1 and pass@k are reported separately, and mean performance of one run is separated from reliability across repeated runs.
 
-## 5. Android input와 GUI stack에서 제공할 정보
+## 5. Information that can be provided from the Android input and GUI stack
 
-다음은 **공식 API·trace로 얻을 수 있는 정보와 프로젝트의 연구 후보를 연결한 분류**다. 표의 기대 효과는 검증할 가설이다. 일반 앱·AccessibilityService·ADB/test·시스템 계측 권한을 동일한 것으로 취급하지 않는다.
+The following is **a classification that connects information obtainable from official APIs and traces to the project’s research candidates**. Expected effects in the table are hypotheses to validate. A general app, an AccessibilityService, ADB and test, and system-instrumentation privileges are not treated as the same thing.
 
-| 정보 종류 | Android의 정보원 | agent에 제공할 형태 | 검증할 가설·한계 |
+| Information kind | Android source | Form provided to the agent | Hypothesis to validate, and limits |
 | --- | --- | --- | --- |
-| 화면의 시각 정보 | screenshot, 화면 capture | 현재 화면·변화 영역·관련 crop | canvas·아이콘을 읽는 데 유용. 요소의 실제 입력 가능성을 픽셀만으로 보장하지 못함 |
-| 요소의 의미·상태·행동 | AccessibilityNodeInfo, 접근성 hierarchy | text·description·bounds·checked·selected·enabled·scrollable·action list | 위치·스위치 상태·가능한 행동을 명확하게 함. 앱의 접근성 구현과 노드 갱신에 의존 |
-| UI 변화의 시간 정보 | AccessibilityEvent | 클릭·텍스트·스크롤·창 변화 event와 관측 전후 차이 | 고정 sleep보다 적절한 관측 시점을 찾을 후보. event가 목표 완료 증명은 아님 |
-| 창·포커스·겹침 | AccessibilityWindowInfo, WindowManager·SurfaceFlinger trace | 활성 창·입력 focus·IME·dialog·touchable region·겹침 정보 | 다른 창으로 간 입력과 가려진 요소 진단. 추가 권한·버전 의존 |
-| 입력 전달·응답 | input trace, InputDispatcher/InputTransport 계측 | 대상 window·event ID·전달/응답·drop/cancel 근거 | 입력이 실제 경로에 들어갔는지 구분. ACK는 사용자 목표 달성을 뜻하지 않음 |
-| 앱 내부 UI 처리 | View dispatch·click·text change, 프레임워크/앱 계측 | 입력과 연결된 dispatch·처리 결과 | 단순 전달과 UI handler 처리 구분. 관측 범위 밖의 앱·custom rendering에 유의 |
-| 프레임 진행·표시 | Choreographer/HWUI, FrameTimeline, BufferQueue, SurfaceFlinger·fence | 해당 행동 뒤 frame 제출·latch·지원되는 present·지연 요약 | 오래된 화면을 다시 판단하는 문제와 불필요한 대기 감소 후보. 표시와 업무 성공은 다른 사실 |
-| 과거의 사용 경험 | 위 관측들을 연결한 세션 trace | 관련 절차·sub-goal·실패와 복구·현재 상태와의 차이 | MobileGPT·AutoDroid 등의 UI 메모리에 비해 실행 근거가 주는 추가 가치 검사 |
-| 업무 결과의 내부 상태 | 앱 DB·파일·설정값·백엔드 | 독립 evaluator의 성공 판정 | 원칙적으로 평가 채널에 둠. agent에 주려면 별도 privileged observation 조건으로 명시 |
+| Visual information of the screen | screenshot, screen capture | The current screen, changed regions, and a relevant crop | Useful for reading canvas and icons. Pixel data alone cannot guarantee that an element can actually receive input |
+| Meaning, state, and actions of an element | AccessibilityNodeInfo, accessibility hierarchy | text, description, bounds, checked, selected, enabled, scrollable, and the action list | Makes location, switch state, and possible actions explicit. Depends on the app’s accessibility implementation and on node updates |
+| Temporal information of UI change | AccessibilityEvent | Click, text, scroll, and window-change events, and the difference before and after an observation | A candidate for finding an appropriate observation time rather than a fixed sleep. An event is not proof that the goal is complete |
+| Window, focus, and overlap | AccessibilityWindowInfo, WindowManager and SurfaceFlinger traces | The active window, input focus, IME, dialog, touchable region, and overlap information | Diagnosis of input that went to another window and of occluded elements. Extra permissions and version dependence |
+| Input delivery and response | input trace, InputDispatcher/InputTransport instrumentation | The target window, event ID, delivery and response, and drop or cancel evidence | Distinguishes whether the input entered the real path. An ACK does not mean the user goal was achieved |
+| In-app UI handling | View dispatch, click, and text change; framework and app instrumentation | Dispatch and handling results connected to the input | Distinguishes mere delivery from UI-handler handling. Take care with apps and custom rendering outside the observation scope |
+| Frame progress and display | Choreographer/HWUI, FrameTimeline, BufferQueue, SurfaceFlinger and fences | Frame submission, latch, supported present, and a delay summary after the action | A candidate for the problem of judging a stale screen again and for reducing unnecessary waiting. Display and task success are different facts |
+| Past usage experience | Session traces that connect the observations above | Related procedures, subgoals, failure and recovery, and the difference from the current state | A check of the additional value that execution evidence provides relative to UI memory such as MobileGPT and AutoDroid |
+| Internal state of the task result | App DB, files, setting values, and the backend | Success judgment by an independent evaluator | In principle placed on the evaluation channel. If it is given to the agent, state it as a separate privileged-observation condition |
 
-공식 근거: [AccessibilityNodeInfo](https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo), [AccessibilityService](https://developer.android.com/guide/topics/ui/accessibility/service), [Winscope input·SF trace 수집](https://source.android.com/docs/core/graphics/winscope/capture/adb), [SurfaceFlinger 상태·입력 영역](https://source.android.com/docs/core/graphics/winscope/analyze/sf), [graphics architecture](https://source.android.com/docs/core/graphics/architecture), [Perfetto FrameTimeline](https://perfetto.dev/docs/data-sources/frametimeline).
+Official sources: [AccessibilityNodeInfo](https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo), [AccessibilityService](https://developer.android.com/guide/topics/ui/accessibility/service), [Winscope input and SF trace collection](https://source.android.com/docs/core/graphics/winscope/capture/adb), [SurfaceFlinger state and input regions](https://source.android.com/docs/core/graphics/winscope/analyze/sf), [graphics architecture](https://source.android.com/docs/core/graphics/architecture), [Perfetto FrameTimeline](https://perfetto.dev/docs/data-sources/frametimeline).
 
-Android에는 이미 input·window·render trace와 UI 안정화 API가 존재한다. **모든 신호를 새로 계측해야 한다거나, 기존 도구에는 대기·변화 감지가 없다고 가정하면 안 된다.** 예를 들어 UI Automator는 window update 대기와 트리·선택적으로 이미지의 안정화 검사를 제공한다. 이런 기준과 비교해야 한다. [UiDevice](https://developer.android.com/reference/androidx/test/uiautomator/UiDevice), [UiObject2Ext](https://developer.android.com/reference/androidx/test/uiautomator/UiObject2Ext)
+Android already has input, window, and render traces and a UI-stability API. **It should not be assumed that every signal must be newly instrumented, or that existing tools have no waiting or change detection.** For example, UI Automator provides a wait for a window update and a stability check of the tree and, optionally, of the image. Comparison must be against such baselines. [UiDevice](https://developer.android.com/reference/androidx/test/uiautomator/UiDevice), [UiObject2Ext](https://developer.android.com/reference/androidx/test/uiautomator/UiObject2Ext)
 
-현재 저장소의 [GUI 계측](gui-tracing.md)과 [증거 계약](../interfaces/evidence-and-storage.md)은 구현된 로그와 목표 인터페이스를 구분한다. 정보 실험에서도 **입력 전달 → 앱 처리 → 프레임 제출 → 표시 → 목표 달성**을 각각 다른 사실로 다룬다. 미관측은 실패와 같지 않으며, 지원되지 않는 present fence를 트리 안정화로 대체해 실제 표시라고 기록하지 않는다.
+The current repository’s [GUI instrumentation](gui-tracing.md) and [evidence contract](../interfaces/evidence-and-storage.md) distinguish implemented logs from the target interface. Information experiments also treat **input delivery → app handling → frame submission → display → goal achievement** as separate facts. Unobserved is not the same as failure, and an unsupported present fence is not recorded as actual display by substituting tree stability for it.
 
-## 6. 이 프로젝트의 비교 설계
+## 6. Comparison design for this project
 
-### 6.1 우선 사용할 평가 조합
+### 6.1 Evaluation combinations to use first
 
-| 목적 | 우선 대상 | 이유 |
+| Purpose | Preferred target | Reason |
 | --- | --- | --- |
-| 현재 전체 수행 성능 | AndroidWorld | 이미 준비된 공식 실행·집계 환경과 연결 가능 |
-| 관찰 정보와 지시 수준 비교 | AndroidControl high/low | screenshot·접근성·단계별 지시의 영향을 분리 |
-| 긴 작업·여러 앱 | MobileWorld 또는 SPA-Bench | 단일 앱 중심 결과의 바깥 범위 확인 |
-| 새 기기·UI·언어 | B-MoCA | 정보 효과가 환경 변화에도 유지되는지 검사 |
-| 같은 목표의 새 앱 | AnyAppBench | 앱별 메모리와 앱을 넘는 지식의 차이 검사 |
-| 다른 올바른 경로의 인정 | LlamaTouch | 참조 행동 불일치가 실제 실패인지 검토 |
-| 폐쇄형 실제 앱 확장 | AndroidDaily | 외부 관측으로 판정할 때의 현실성 확인 |
+| Current full-task performance | AndroidWorld | Can be connected to an official run and aggregation environment that is already prepared |
+| Comparison of observation information and instruction level | AndroidControl high/low | Separates the effect of screenshot, accessibility, and step-level instructions |
+| Long tasks and several apps | MobileWorld or SPA-Bench | Checks the range outside single-app-centered results |
+| A new device, UI, or language | B-MoCA | Checks whether the information effect holds under environmental change |
+| A new app for the same goal | AnyAppBench | Checks the difference between per-app memory and knowledge that crosses apps |
+| Accepting a different correct path | LlamaTouch | Reviews whether mismatch with the reference action is a real failure |
+| Extension to closed real apps | AndroidDaily | Checks realism when judgment uses external observation |
 
-이는 실행 우선순위 제안이며 추가 벤치마크를 설치하거나 실행한 결과가 아니다. 현재 저장소의 실제 프로토콜은 [reference benchmark protocol](reference-benchmark-protocol.md), [접근성 입력 비교](androidcontrol-accessibility-comparison.md)에 있다.
+This is a proposal for execution priority, not a result of installing or running additional benchmarks. The current repository’s actual protocols are in the [reference benchmark protocol](reference-benchmark-protocol.md) and the [accessibility input comparison](androidcontrol-accessibility-comparison.md).
 
-AndroidWorld의 공식 Android 13 환경과 계측된 AOSP/실기기 환경은 서로 다른 평가 조건이다. 계측을 위해 OS를 바꿨다면 공식 결과와 별도로 표시하고, 가능하면 동일 OS·앱에 계측만 켜고 끄는 paired 비교를 설계한다.
+AndroidWorld’s official Android 13 environment and an instrumented AOSP or physical-device environment are different evaluation conditions. If the OS was changed for instrumentation, mark that separately from the official result, and where possible design a paired comparison that only turns instrumentation on and off on the same OS and apps.
 
-### 6.2 정보의 효과를 분리하는 ablation
+### 6.2 Ablations that separate the effect of information
 
-| 조건 | 제공하는 정보 | 분리하려는 효과 |
+| Condition | Information provided | Effect to separate |
 | --- | --- | --- |
-| V | screenshot + 목표 | 시각 기준 |
-| S | 접근성 표현 + 목표 | 구조·의미 기준. text-only 모델도 비교 가능 |
-| V+S | screenshot + 접근성 | 두 modality의 상보성 |
-| +H | 동일 base + 과거 화면·행동·진행 요약 | 일반적인 history 효과 |
-| +M | 동일 base + 관련 앱 메모리·시연 절차 | AutoDroid/MobileGPT류 지식 효과 |
-| +E | 동일 base + 접근성 event·UI delta | 공개 API 수준의 시간·변화 정보 효과 |
-| +W | 동일 base + 창·입력 focus·IME 상태 | 잘못된 창·입력 대상 진단 효과 |
-| +I | 동일 base + 입력 전달·응답·앱 처리 근거 | 화면 관찰만으로 모호한 실행 사실의 효과 |
-| +R | 동일 base + frame 진행·관측 시점 근거 | 비동기 UI와 stale observation 문제의 효과 |
-| +C | 동일 base + 입력–UI–frame 연결을 포함한 관련 trace 요약 | 단순 history/memory 이상의 연결 정보 효과 |
+| V | screenshot + goal | Visual baseline |
+| S | accessibility representation + goal | Structure and meaning baseline. A text-only model can also be compared |
+| V+S | screenshot + accessibility | Complementarity of the two modalities |
+| +H | the same base + past screens, actions, and a progress summary | The effect of ordinary history |
+| +M | the same base + related app memory and demonstration procedures | The knowledge effect of the AutoDroid/MobileGPT kind |
+| +E | the same base + accessibility events and UI delta | The effect of time and change information at the level of a public API |
+| +W | the same base + window, input focus, and IME state | The effect of diagnosing the wrong window or input target |
+| +I | the same base + input delivery, response, and app-handling evidence | The effect of execution facts that are ambiguous from screen observation alone |
+| +R | the same base + frame progress and observation-time evidence | The effect on asynchronous UI and the stale-observation problem |
+| +C | the same base + a related-trace summary that includes the input–UI–frame connection | The effect of connected information beyond simple history and memory |
 
-각 행의 `+`는 반드시 위 행에 누적한다는 의미가 아니다. 먼저 공통 base에서 각 정보를 하나씩 추가하고, 도움이 되는 조합을 확인한다. V와 S는 같은 입력을 처리할 수 있는 모델에서 비교하고, text-only 모델은 별도의 track으로 둔다.
+The `+` on each row does not necessarily mean accumulation onto the row above. First add each piece of information one at a time on a common base, and then confirm combinations that help. V and S are compared on a model that can process the same input, and a text-only model is placed on a separate track.
 
-정보를 추가하며 모델·행동 공간·최대 단계·복구 정책까지 동시에 바꾸면 정보 자체의 효과를 알기 어렵다. 특히 R 조건은 **agent에 신호를 알려주는 효과**와 **실행기가 더 적절히 기다리는 효과**를 나눠 비교한다. M 조건은 사전 탐색 비용과 처음 보는 앱/이미 학습한 앱을 분리하고, 평가 task의 정답 경로를 미리 넣지 않는다.
+If the model, the action space, the maximum number of steps, and the recovery policy are changed at the same time as information is added, the effect of the information itself is hard to know. In particular, condition R separates **the effect of telling the agent the signal** from **the effect of the runner waiting more appropriately**. Condition M separates the cost of prior exploration from apps seen for the first time and apps already learned, and does not insert the evaluation task’s correct path in advance.
 
-관련 trace 요약이 길어지는 효과를 통제하려면 같은 token 예산의 일반 history, 무관한 과거 trace, 연결 관계를 섞은 trace를 대조 조건으로 고려한다. 연결 정보가 유용하다는 주장에는 native ID로 확인한 연결·후보 연결·시간상 가까움만 있는 경우를 구별한다. 관찰된 연결만으로 업무 의미의 인과성이 증명되는 것은 아니다.
+To control the effect of a related-trace summary growing long, consider as contrast conditions ordinary history with the same token budget, an unrelated past trace, and a trace whose connection relations are shuffled. A claim that connection information is useful distinguishes a connection confirmed by a native ID, a candidate connection, and a case that is only close in time. An observed connection alone does not prove causality in the sense of the task.
 
-### 6.3 보고할 측정값
+### 6.3 Measurements to report
 
-- **성능:** 전체 목표 성공률, task 유형별 성공률, pass@1·pass@k·반복 신뢰도, seed별 분산과 신뢰구간.
-- **실패:** 목표/계획 오류, 화면 이해, 요소 grounding, 잘못된 창·focus, 입력 미전달·취소, 관측 시점, history 손실, 복구 실패, 잘못된 완료 선언.
-- **효율:** 전체 wall-clock 시간, 모델 판단 시간, 관찰·행동·대기 시간, 호출·token·비용, 온디바이스 자원.
-- **시스템 비용:** trace 수집·요약 지연과 오버헤드, event 손실·coverage, 관측의 신선도.
-- **판정 품질:** 독립 evaluator와 agent의 완료 선언 일치, VLM 판정의 사람 검증 표본, 여러 올바른 경로 인정 여부.
+- **Performance:** full-goal success rate, success rate by task type, pass@1, pass@k, and repeat reliability, and per-seed variance and confidence intervals.
+- **Failure:** goal or plan error, screen understanding, element grounding, the wrong window or focus, input not delivered or cancelled, observation timing, history loss, recovery failure, and a wrong completion declaration.
+- **Efficiency:** total wall-clock time, model decision time, observation, action, and wait time, calls, tokens, and cost, and on-device resources.
+- **System cost:** trace collection and summary latency and overhead, event loss and coverage, and observation freshness.
+- **Judgment quality:** agreement between an independent evaluator and the agent’s completion declaration, a human-validation sample of VLM judgments, and whether several correct paths are accepted.
 
-## 7. 우선 정독할 연구와 논문에서의 배치
+## 7. Studies to read first, and how to place them in the paper
 
-| 우선 묶음 | 연구 | 읽을 질문 |
+| Priority group | Studies | Question to read for |
 | --- | --- | --- |
-| 평가의 기반 | AndroidWorld, AndroidControl, LlamaTouch | 다음 행동의 정답과 실제 목표 달성을 어떻게 구분하는가? |
-| 가장 가까운 정보·메모리 연구 | AutoDroid, MobileGPT, AppAgent, Mobile-Agent-E | 무엇을 기록·요약·검색하고, 새 task에서 어떤 정보를 제공하는가? |
-| 실행 후 관찰과 복구 | M3A/T3A, MobileUse, Minitap | 어떤 근거로 행동 성공·실패·완료·재시도를 결정하는가? |
-| 작은 모델과 정책 학습 | AutoDroid-V2, InfiGUI-R1, AgentCPM-GUI, Ferret-UI Lite | 추가 정보의 효과를 모델 학습·코드 실행 효과와 어떻게 분리하는가? |
-| 실제성·일반화 확장 | MobileWorld, AndroidDaily, VenusBench-Mobile, AnyAppBench | 고정 환경 밖에서 부족해지는 정보는 무엇인가? |
-| 최근 확장 | GUI-Owl-1.5, MAI-UI, Qwen-UI-Agent, OpenMobile-2 | GUI 외 도구·사용자 대화·대규모 환경 학습이 어떤 권한과 정보를 추가하는가? |
+| Foundation of evaluation | AndroidWorld, AndroidControl, LlamaTouch | How is the correct next action distinguished from real goal achievement? |
+| Closest information and memory studies | AutoDroid, MobileGPT, AppAgent, Mobile-Agent-E | What is recorded, summarized, and retrieved, and what information is provided on a new task? |
+| Observation after execution, and recovery | M3A/T3A, MobileUse, Minitap | On what evidence are action success, failure, completion, and retry decided? |
+| Small models and policy learning | AutoDroid-V2, InfiGUI-R1, AgentCPM-GUI, Ferret-UI Lite | How is the effect of added information separated from the effect of model learning and code execution? |
+| Extension of realism and generalization | MobileWorld, AndroidDaily, VenusBench-Mobile, AnyAppBench | What information becomes insufficient outside a fixed environment? |
+| Recent extensions | GUI-Owl-1.5, MAI-UI, Qwen-UI-Agent, OpenMobile-2 | What authority and information do tools beyond the GUI, user dialogue, and large-scale environment learning add? |
 
-Related Work 본문은 **① 모바일 평가와 평가기의 차이 ② 시각·구조 기반 GUI agent ③ 앱 지식·시연·장기 메모리 ④ 실행 검증·시간 정보·Android 시스템 관측**으로 구성할 수 있다. 배경 서베이로 [OS Agents, ACL 2025](https://aclanthology.org/2025.acl-long.369/)를 함께 참고한다.
+The Related Work text can be organized as **(1) differences among mobile evaluations and evaluators, (2) vision-based and structure-based GUI agents, (3) app knowledge, demonstrations, and long-term memory, (4) execution verification, temporal information, and Android system observation**. [OS Agents, ACL 2025](https://aclanthology.org/2025.acl-long.369/) is a useful background survey alongside this.
 
-현재 단계에서 타당한 연구 주장은 **“모바일 GUI agent에 제공되는 정보의 종류를 구분하고, Android 실행 경로의 추가 관측이 계획·grounding·동기화·복구·완료 판정 중 어디를 개선하는지 측정한다”**이다. “처음으로 메모리를 제공한다”, “처음으로 결과를 확인한다”, “화면 표시를 확인하면 task 성공을 안다”는 주장은 이 조사와 맞지 않는다.
+A research claim that is sound at the current stage is: **“distinguish the kinds of information provided to a mobile GUI agent, and measure where additional observation of the Android execution path improves planning, grounding, synchronization, recovery, or completion judgment.”** The claims “memory is provided for the first time,” “the result is checked for the first time,” and “confirming what is shown on screen tells us the task succeeded” do not fit this survey.

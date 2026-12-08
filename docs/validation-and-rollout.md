@@ -1,75 +1,75 @@
-# 인터페이스 검증과 구현 순서
+# Interface validation and implementation order
 
-작성일: 2026-11-24. 이 문서는 설계의 수락 기준이다. 아래 서비스/API가 이미 구현됐다는 뜻은 아니다.
+Written: 2026-11-24. This document is the acceptance criteria for the design. It does not mean that the services and APIs below are already implemented.
 
-## 현재 구현과 예정 구성의 대응
+## Mapping from the current implementation to the planned layout
 
-| 현재 존재하는 것 | 앞으로 대응할 컴포넌트 | 현재 없는 부분 |
+| What exists now | Component it will correspond to | What is missing now |
 | --- | --- | --- |
-| `scripts/gui-agent-feedback.py` | ObservationBuilder, GoalVerifier, Bridge 클라이언트의 동작 참고 | Android 서비스·Binder·영속 태스크 루프 |
-| `scripts/analyze-gui-trace.py`, `scripts/analyze-gui-pipeline.py` | TraceCollector의 파서·ID 연결 참고 | Android 내 수집 어댑터·구독 API |
-| `trace_probe/native/trace-marker.c` | 기기 monotonic 시각/행동 구간 참고 | native action ID가 모든 레이어로 전파되는 기능 |
-| AOSP의 CausalityGUI 계측과 `instrumentation/` 패치 | 계측 입력 | 새 서비스의 AIDL/권한/저장소 |
-| `scripts/test-gui-trace.py`, `scripts/report-gui-audit.py`, `tests/` | 호스트 도구 회귀 검증 | 아래 신규 계약의 Android 통합 테스트 |
-| `system_app/` | Controller의 OpenRouter 설정 화면 | 태스크 제어·자동화 실행 서비스 연결 |
-| `automation_bridge/` | AutomationBridge / ActionVisualizer 0.2, 접근성 관측·요소 ID 탭 | 텍스트 입력·전체 v1 API·상시 AgentService 연결 |
-| `OpenRouterTapClient`와 `CloudTapDemo` 개발용 계측 | InferenceBackend/CloudGateway/LocalBackend | 단일 탭 직접 클라우드 시연 이외의 공통 backend·Gateway·온디바이스 런타임 |
+| `scripts/gui-agent-feedback.py` | Behavioral reference for ObservationBuilder, GoalVerifier, and the Bridge client | Android service, Binder, and a persistent task loop |
+| `scripts/analyze-gui-trace.py`, `scripts/analyze-gui-pipeline.py` | Reference for the TraceCollector parser and ID linkage | In-Android collection adapter and subscription API |
+| `trace_probe/native/trace-marker.c` | Reference for device monotonic time and action intervals | Propagation of the native action ID to every layer |
+| CausalityGUI instrumentation in AOSP and the `instrumentation/` patches | Instrumentation input | AIDL, permissions, and storage for the new services |
+| `scripts/test-gui-trace.py`, `scripts/report-gui-audit.py`, `tests/` | Regression checks for the host tools | Android integration tests for the new contracts below |
+| `system_app/` | The Controller's OpenRouter settings screen | Connection to task control and the automation execution service |
+| `automation_bridge/` | AutomationBridge / ActionVisualizer 0.2, accessibility observation, and element-ID tap | Text input, the full v1 API, and connection to an always-on AgentService |
+| `OpenRouterTapClient` and the `CloudTapDemo` development instrumentation | InferenceBackend/CloudGateway/LocalBackend | A shared backend, Gateway, and on-device runtime beyond the direct single-tap cloud demo |
 
-현재 계측의 확인 범위와 미관측 구간은 [GUI 운영 가이드](guides/gui-tracing.md)에 보존한다.
-그 문서의 기존 단위/실기 테스트 결과는 신규 서비스의 conformance 통과 기록으로 재사용하지 않는다.
+The confirmed scope and unobserved intervals of the current instrumentation are preserved in the [GUI operations guide](guides/gui-tracing.md).
+Existing unit and on-device test results in that document are not reused as conformance records for the new services.
 
-## 명세 파일 검증
+## Specification-file validation
 
-[JSON Schema](schemas/interface-v1.schema.json)는 Draft 2020-12이고 `$defs`의 명명된 DTO를 검증한다.
-스키마 루트 자체는 API payload 타입이 아니다. 예를 들어 ActionRequest는
-`$ref="#/$defs/ActionRequest"`와 같은 스키마의 `$defs`를 함께 사용한다.
-[예제 manifest](examples/manifest.json)는 파일과 검증할 타입을 연결한다.
-예제의 ID·해시·시각·화면·증거는 모두 **설계용 합성 데이터**이며 실제 서비스 호출 기록이 아니다.
+The [JSON Schema](schemas/interface-v1.schema.json) is Draft 2020-12 and validates the named DTOs in `$defs`.
+The schema root itself is not an API payload type. For example, ActionRequest is validated
+together with the schema's `$defs`, as in `$ref="#/$defs/ActionRequest"`.
+The [example manifest](examples/manifest.json) connects each file to the type to validate.
+IDs, hashes, timestamps, screens, and evidence in the examples are all **synthetic data for the design**. They are not records of real service calls.
 
-스키마는 필드·타입·열거형·기본 수치 한도·결정의 단일 타입·상태별 응답 조합을 검사한다.
-아래 사항은 수신 컴포넌트의 의미 검증으로 별도 확인한다.
+The schema checks fields, types, enumerations, basic numeric limits, a single decision type, and the response combination for each state.
+The items below are checked separately as semantic validation in the receiving component.
 
-| 검증 항목 | 필수 기대 결과 |
+| Check | Required expected result |
 | --- | --- |
-| JSON 중복 키/비유한 수, 알 수 없는 major/action/decision | 파싱/검증 실패, 입력 실행 없음 |
-| 64비트 시각·ID, uint32 native event ID | 문자열로 정밀도 보존, 실제 signed/unsigned 범위도 검사 |
-| 호출자 UID·사용자·display·boot·세션 정책 | 위조한 body 권한 무시, 범위 밖 요청 거부 |
-| element/window/observation/inference/action 간 ID | 같은 태스크·세션 소속 검증, stale 응답 실행 금지 |
-| bounds·affine transform·회전·좌표·가려짐 | 현재 display와 일치, 범위 밖/대상 모호성은 실행 전 거부 |
-| artifact 길이·해시·소유 저장소·FD | 불일치/만료/다른 principal 거부, 큰 DTO가 Binder 제어 한도를 넘지 않음 |
-| CLOUD_ONLY/LOCAL_ONLY/AUTO | LOCAL_ONLY에서 이미지/텍스트 외부 전송 없음; AUTO만 허용된 fallback |
-| Cloud 요청의 screenshot | GATEWAY의 업로드 완료된 소유 ref만 수락 |
-| 목표 조건 | 같은 노드 AND, 조건 배열 AND; 모호/잘린 트리의 ABSENT는 UNKNOWN |
-| 처리·프레임·GPU·present·목표 | 서로 독립 평가, 지원 안 되는 present는 UNSUPPORTED |
+| Duplicate JSON keys or non-finite numbers, unknown major/action/decision | Parse or validation failure, no input execution |
+| 64-bit timestamps and IDs, uint32 native event IDs | Precision preserved as strings; actual signed and unsigned ranges are also checked |
+| Caller UID, user, display, boot, and session policy | Permissions claimed in a forged body are ignored; out-of-scope requests are rejected |
+| IDs across element, window, observation, inference, and action | Same task and session membership is checked; stale responses are not executed |
+| Bounds, affine transform, rotation, coordinates, and occlusion | Matches the current display; out of range or an ambiguous target is rejected before execution |
+| Artifact length, hash, owning store, and FD | Mismatch, expiry, or a different principal is rejected; a large DTO does not exceed the Binder transaction limit |
+| CLOUD_ONLY/LOCAL_ONLY/AUTO | No external transmission of images or text under LOCAL_ONLY; only AUTO may use an allowed fallback |
+| Screenshot on a Cloud request | Only an owned ref whose upload to the GATEWAY has completed is accepted |
+| Goal conditions | AND on the same node, AND across the condition array; ABSENT on an ambiguous or truncated tree is UNKNOWN |
+| Processing, frame, GPU, present, and goal | Evaluated independently of one another; an unsupported present is UNSUPPORTED |
 
-## 구현 시 필수 장애 시험
+## Required failure tests at implementation time
 
-| 상황 | 통과 조건 |
+| Situation | Pass condition |
 | --- | --- |
-| 같은 task/action/inference 요청을 여러 번 제출 | 같은 접수/결과, 물리 입력 중복 없음 |
-| 같은 ID에 다른 의미 payload | IDEMPOTENCY_CONFLICT |
-| Bridge를 reserve 전/후·dispatch 전/후에 종료 | 원장과 재관찰로 조정; DISPATCHING 이후 무조건 재생 금지 |
-| Agent/Controller 연결 종료 후 재연결 | 상태·이벤트 replay, 누락은 GAP, 종료 상태 유지 |
-| 추론 중 취소·종료 뒤 늦은 ACT 수신 | 결과만 보존, Bridge 호출 없음 |
-| 사용자 잠금/전환·화면 비활성 | 새 행동 중단, 사용자 범위 재검증 후 예산 내 관찰 |
-| 기기 재부팅 | 이전 태스크 실패 원인 보존, 이전 boot의 입력·기한 자동 재개 없음 |
-| 느린 trace 구독자·큐 초과 | 입력/렌더링 비차단, GAP과 유실 수 표시 |
-| 디스크 부족·FD 누수·모델 OOM | dispatch 전 저장 실패 거부, 원장 보존, Agent 복구 가능 |
-| agent 클릭·스와이프 표시 | 실제 실행 좌표·단계와 일치, 사용자 터치와 구분, 표시 창이 입력/포커스를 가로채지 않음 |
-| 표시가 켜진 상태에서 화면 관찰 | 모델용 이미지·UI 트리에서 표시 창/레이어 제외, 자신의 표시를 클릭하거나 목표 달성으로 오판하지 않음 |
-| 화면 회전·취소·사용자 전환·표시 실패 | 좌표가 어긋난 표시 중단·표시 정리, 실제 실행 사실 보존, 사용자에게 표시 불가 상태 알림 |
-| cloud 응답 유실/429/5xx | 예산 내 동일 요청 조회/재시도, action 재실행 없음 |
-| CloudBackend와 fake LocalBackend 교체 | 동일 DTO 의미·권한·목표 검증·입력 원장 규칙 유지 |
+| The same task, action, or inference request is submitted several times | The same acceptance and result, with no duplicate physical input |
+| A different semantic payload for the same ID | IDEMPOTENCY_CONFLICT |
+| The Bridge is killed before and after reserve, and before and after dispatch | Reconcile from the ledger and a fresh observation; unconditional replay after DISPATCHING is forbidden |
+| Agent or Controller connection drops and then reconnects | State and event replay; a gap is GAP; terminal state is kept |
+| A late ACT arrives after cancellation or termination during inference | Only the result is retained; the Bridge is not called |
+| User lock or switch, or an inactive screen | New actions stop; observe within budget after the user scope is revalidated |
+| Device reboot | The previous task's failure cause is retained; input and deadlines from the previous boot are not resumed automatically |
+| A slow trace subscriber or a queue overflow | Input and rendering are not blocked; GAP and the drop count are reported |
+| Low disk, an FD leak, or model OOM | A store failure before dispatch is rejected, the ledger is retained, and the Agent can recover |
+| Agent click and swipe display | Matches the real execution coordinates and phase, is distinct from a user touch, and the display window does not intercept input or focus |
+| Screen observation while the display is on | The display window and layer are excluded from the model image and UI tree; the agent does not click its own display or mistake it for goal achievement |
+| Screen rotation, cancellation, user switch, or display failure | A misaligned display is stopped and cleaned up, the fact of real execution is retained, and the user is told that display is unavailable |
+| Lost cloud response, 429, or 5xx | Query or retry the same request within budget; the action is not re-executed |
+| Swap CloudBackend for a fake LocalBackend | The same DTO meaning, permissions, goal verification, and input-ledger rules are kept |
 
-## 이행 단계
+## Rollout stages
 
-1. **계약 고정:** 이 문서와 스키마를 기준으로 typed parcelable/AIDL, fake Bridge/backend 및 계약 검증기를 작성한다.
-2. **기기 실행 루프:** Agent/Bridge APK, 권한, Accessibility 연결, 영속 원장, 캡처·단일 입력·취소·재시작 복구와 [동작 시각화](interfaces/action-visualization.md)를 구현한다. 모델 없이 고정 Decision으로 클릭 표시·앱 입력 수신·관측 분리를 함께 검증한다.
-3. **클라우드 추론:** Gateway 인증·업로드·중복 방지·poll/cancel과 CloudBackend를 연결한다. 기존 probe에서 관찰→행동→새 관찰→목표 검증까지 확인한다.
-4. **계측 통합:** 기존 ID 연결/모호성/유실 의미를 Android TraceCollector로 옮긴다. 호스트 분석 결과와 표본 비교한다.
-5. **온디바이스:** capability를 실측한 LocalBackend를 붙이고 메모리·cold start·취소·OOM·백엔드 교체 시험을 수행한다.
-6. **Pixel 실물:** 동일 계약을 ARM64 제품에 적용하되 지원 capture/input/present 기능을 재협상한다. 에뮬레이터의 실제 표시 제한을 실물의 사실로 복사하지 않는다.
+1. **Freeze the contract:** Using this document and the schema, write typed parcelables and AIDL, a fake Bridge and backend, and a contract validator.
+2. **On-device execution loop:** Implement the Agent and Bridge APKs, permissions, the Accessibility connection, a durable ledger, capture, single input, cancellation, restart recovery, and [action visualization](interfaces/action-visualization.md). With no model, use a fixed Decision to validate click display, app input receipt, and observation separation together.
+3. **Cloud inference:** Connect Gateway authentication, upload, deduplication, poll and cancel, and CloudBackend. On the existing probe, confirm observation, action, a new observation, and goal verification.
+4. **Instrumentation integration:** Move the existing meaning of ID linkage, ambiguity, and loss into the Android TraceCollector. Compare samples with the host analysis results.
+5. **On device:** Attach a LocalBackend whose capabilities were measured, and test memory, cold start, cancellation, OOM, and backend replacement.
+6. **Physical Pixel:** Apply the same contract to the ARM64 product, but renegotiate the supported capture, input, and present features. Do not copy the emulator's real-presentation limit as a fact about the physical device.
 
-빌드/캐시 보존과 실물 이미지 준비는 [AOSP 빌드](guides/aosp-build.md), [Pixel 기기](guides/pixel-device.md)를 따른다.
-명세 초안의 범위는 문서·스키마·예제였다. 이후 추가한 설정 앱과 빌드·검증 절차는
-[설정 앱 가이드](guides/agent-settings.md)에 기록한다. 자동화 실행 서비스는 여전히 후속 단계다.
+Build and cache preservation, and preparation of the physical image, follow the [AOSP build](guides/aosp-build.md) and [Pixel device](guides/pixel-device.md) guides.
+The original specification draft covered documents, the schema, and examples. The settings app and the build and validation procedure added later are
+recorded in the [settings app guide](guides/agent-settings.md). The automation execution service is still a later stage.

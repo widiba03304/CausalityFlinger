@@ -1,41 +1,41 @@
-# Gemma 실제 GUI 벤치마크 · 2026-11-30
+# Gemma real GUI benchmarks · 2026-11-30
 
-서버의 **물리 GPU 7번(TITAN RTX 24GB)**에서 Gemma 4 E2B IT를 LiteRT-LM 0.18.1의 WebGPU/Vulkan으로 실행했다. Pixel은 추론이나 조작에 사용하지 않았다.
-동일한 2.58GB 모델 파일의 SHA-256을 확인하고, 제품의 `LocalPrompt`·`StepDecision`·`ScrollAction` Java 소스와 AOSP JSON 구현을 수정 없이 JVM에서 재사용했다. Android parcel 대신 필드 DTO만 호스트용으로 만든다.
+Gemma 4 E2B IT was run with LiteRT-LM 0.18.1 WebGPU/Vulkan on the server's **physical GPU 7 (TITAN RTX 24GB)**. The Pixel was not used for inference or interaction.
+The SHA-256 of the same 2.58GB model file was verified, and the product's `LocalPrompt`, `StepDecision`, and `ScrollAction` Java sources and the AOSP JSON implementation were reused unmodified on the JVM. Only field DTOs are built for the host, in place of Android parcels.
 
-| 평가 | 범위 | 결과 |
+| Evaluation | Scope | Result |
 | --- | --- | --- |
-| AndroidWorld | 고정 12개 태스크 × 1 instance, seed 30 | 전체 목표 성공 0/12 (0.0%), 평가 완료 12/12 |
-| AndroidControl 고수준 | test 20 episode, 111 step | 33/111 (29.7%) |
-| AndroidControl 저수준 | 같은 test 20 episode, 111 step | 49/111 (44.1%) |
+| AndroidWorld | Fixed 12 tasks × 1 instance, seed 30 | Overall goal success 0/12 (0.0%), evaluation completed 12/12 |
+| AndroidControl high-level | test 20 episodes, 111 steps | 33/111 (29.7%) |
+| AndroidControl low-level | the same test 20 episodes, 111 steps | 49/111 (44.1%) |
 
-**전체 116개 태스크/전체 test split의 공식 점수가 아니다.** AndroidControl은 [논문 D.3](https://arxiv.org/html/2406.03679v1#A4.SS3)의 행동 종류·인자, 클릭 bbox, 명시적 Back·앱 실행 동등성을 참고한 별도 채점 구현이다. 정답 좌표를 포함하는 가장 작은 visible actionable bbox를 사용하며, 대상 주석/동등성의 차이 때문에 논문 수치와 직접 비교하지 않는다.
+**These are not official scores for all 116 tasks or the full test split.** AndroidControl is a separate scoring implementation that follows the action kinds and arguments, click bbox, and explicit Back and app-launch equivalence in [paper section D.3](https://arxiv.org/html/2406.03679v1#A4.SS3). It uses the smallest visible actionable bbox that contains the ground-truth coordinates, and it is not compared directly with the paper's numbers because of differences in target annotation and equivalence.
 
-## 평가 조건
+## Evaluation conditions
 
-- 평가 전에 태스크 목록·seed·20개 episode 선택 방식과 생성 설정을 고정했다. test 결과를 보고 프롬프트나 표본을 조정하지 않았다.
-- 최대 context 2048, 출력 48 token, top-k 1, temperature 0, seed 0, thinking/MTP off. 형식이 잘못되면 같은 지시로 LLGuidance regex 재시도 1회. 모델은 서비스 시작 시 한 번 로드하고 평가 전체에서 유지했다.
-- 실제 수집 순서는 AndroidControl high → low → AndroidWorld였다. 요청마다 새 conversation을 만들고 KV 이력은 재사용하지 않는다. 모델/컴파일 캐시는 유지한다.
-- 입력은 접근성 텍스트다. 저장한 PNG는 검증용이며 모델에 제공하지 않는다. 최대 128 node·제품 label 제한을 유지한다.
-- 현재 제품 정책의 클릭·세로 스크롤·DONE/STOP만 제공한다. 앱 실행·뒤로·텍스트 입력·기다리기 등의 미지원 정답 행동도 평가에서 제외하지 않았다.
-- AndroidWorld는 공식 task 초기화·step budget(10×complexity)·홈 시작·TaskEval을 사용한다. 모델의 DONE만으로 성공 처리하지 않는다. 오류로 루프를 중단한 경우 완료 선언으로 인정하지 않는다.
-- AndroidControl은 원본 shard 순서에서 첫 test 20 episode의 모든 행동을 사용한다. high에는 전체 goal, low에는 현재 step instruction을 제공한다. 과거 정답 행동 마지막 8개는 teacher-forced 이력이며 현재 정답은 추론 요청에 포함하지 않는다.
-- 제품 PromptExecutionService·Bridge·커서·Pixel 실행 지연을 평가한 결과가 아니다. 모델 정책과 호스트 평가 루프를 평가한다.
+- Before evaluation, the task list, seed, method of selecting 20 episodes, and generation settings were fixed. Prompts and the sample were not adjusted after seeing test results.
+- Maximum context 2048, output 48 tokens, top-k 1, temperature 0, seed 0, thinking/MTP off. If the format is invalid, one LLGuidance regex retry with the same instruction. The model is loaded once when the service starts and kept for the whole evaluation.
+- The actual collection order was AndroidControl high → low → AndroidWorld. Each request creates a new conversation, and KV history is not reused. The model and compile caches are kept.
+- The input is accessibility text. Saved PNGs are for verification and are not provided to the model. The limit of 128 nodes and the product label limit are kept.
+- Only the clicks, vertical scrolls, and DONE/STOP of the current product policy are provided. Unsupported ground-truth actions such as launching an app, going back, entering text, and waiting were not excluded from the evaluation.
+- AndroidWorld uses official task initialization, the step budget (10×complexity), a home start, and TaskEval. Success is not awarded from the model's DONE alone. If the loop is stopped by an error, that is not accepted as a completion declaration.
+- AndroidControl uses every action of the first 20 test episodes in original shard order. High receives the full goal; low receives the current step instruction. The last 8 past ground-truth actions are teacher-forced history, and the current ground truth is not included in the inference request.
+- This is not an evaluation of product PromptExecutionService, Bridge, cursor, or Pixel execution latency. It evaluates the model policy and the host evaluation loop.
 
-## 관찰
+## Observations
 
-- [동일 Gemma·12개 태스크로 관측/행동/루프를 수정한 재평가](androidworld-v2-results.md). 이 문서의 최초 baseline은 보존한다.
-- [AndroidWorld 0/12 상세 진단: 모델·행동 범위·화면/트리 불일치·실행 루프](androidworld-failure-diagnosis.md)
-- AndroidWorld 89단계 중 84단계에서 모델을 호출했고 31단계는 형식 제약 재시도로 복구됐다. 빈 관측 5단계는 생성 전에 중단됐다. 클릭 ID와 기록 bbox 중심은 일치했지만, 밝기 007 화면에서 bbox 위치가 실제 메뉴 위치와 다른 사례를 확인했다.
-- AndroidControl 고수준 지시의 step 중앙값은 321.60ms, 저수준은 306.48ms였다. 상주 모델·컴파일/파일 캐시를 사용한 서버 요청 왕복 시간이며 Pixel 지연이 아니다.
-- native 지원 행동 종류에 해당하는 79개 step에서는 고수준 31/79, 저수준 46/79였다. 일부 open_app/back은 클릭 동등성으로 별도 정답이 될 수 있으므로 이를 절대 성능 상한으로 해석하지 않는다.
-- 고수준 형식 재시도 0회, 저수준 2회. 각 수준의 추론 오류 1개/1개도 분모에 포함했다.
-- 온라인 평가에서 빈 접근성 관측 5단계, DONE 선언 후 목표 미달 2개 태스크를 기록했다.
-- 로그에서 잘못된 앱 선택, 같은 대상 반복, 잘못된 완료 선언을 구분해 볼 수 있다. 예를 들어 ContactsAddContact에서는 실제로 Gmail을 두 번 선택한 뒤 Gmail 시작 화면에서 트리가 비어 종료됐다.
+- [Re-evaluation that kept the same Gemma and 12 tasks and changed observation, actions, and the loop](androidworld-v2-results.md). The original baseline in this document is preserved.
+- [Detailed diagnosis of the AndroidWorld 0/12: model, action coverage, screen/tree mismatch, and execution loop](androidworld-failure-diagnosis.md)
+- The model was called on 84 of 89 AndroidWorld steps, and 31 steps were recovered by a format-constraint retry. Five empty-observation steps were stopped before generation. Click IDs matched the recorded bbox centers, but on the brightness 007 screen a case was confirmed where the bbox position differed from the actual menu position.
+- The median step time for AndroidControl high-level instructions was 321.60 ms, and for low-level it was 306.48 ms. These are server request round trips with a resident model and compile/file caches, not Pixel latency.
+- On the 79 steps whose action kind is natively supported, high-level was 31/79 and low-level was 46/79. Some open_app/back cases can become separate correct answers through click equivalence, so this is not interpreted as an absolute performance ceiling.
+- High-level format retries: 0. Low-level: 2. One inference error at each level was also included in the denominator.
+- The online evaluation recorded 5 steps with an empty accessibility observation and 2 tasks that declared DONE but missed the goal.
+- The logs can distinguish a wrong app selection, repetition of the same target, and a wrong completion declaration. For example, in ContactsAddContact the model actually selected Gmail twice, then ended on the Gmail start screen because the tree was empty.
 
-## AndroidWorld 태스크별 결과
+## AndroidWorld results by task
 
-| 태스크 | step/budget | 공식 goal score | 채점 성공 | 마지막 결정/상태 |
+| Task | step/budget | Official goal score | Scored success | Last decision/state |
 | --- | --- | --- | --- | --- |
 | AudioRecorderRecordAudio | 2/12 | 0.0 | 0.0 | error |
 | CameraTakePhoto | 5/10 | 0.0 | 0.0 | error |
@@ -50,24 +50,24 @@
 | SystemWifiTurnOn | 10/10 | 0.0 | 0.0 | CLICK_ELEMENT |
 | TurnOffWifiAndTurnOnBluetooth | 18/20 | 0.0 | 0.0 | STOP |
 
-## 기록과 재실행
+## Records and reruns
 
-- [전체 결과 JSON](../../artifacts/gemma-baseline-20261130/results.json) · [고정 평가 설정](../../artifacts/gemma-baseline-20261130/evaluation-config.json)
-- [AndroidWorld 원본 실행](../../artifacts/gemma-baseline-20261130/androidworld-run.log) · [태스크/seed/목표](../../artifacts/gemma-baseline-20261130/androidworld/selection.json)
-- [AndroidControl 요약](../../artifacts/gemma-baseline-20261130/androidcontrol/summary.json) · [고정 episode ID](../../artifacts/gemma-baseline-20261130/androidcontrol/selection.json)
-- 각 `androidworld/<task>/<step>.json` 및 `androidcontrol/steps/<high|low>/<episode>/<step>.json`에 관측, 실제 system/user 프롬프트, raw output, 검증된 결정, 재시도·시간·GPU 정보를 저장했다. 같은 이름의 PNG는 당시 화면이다.
-- 최초 연결 진단에서 발견한 regex provider 누락과 스냅샷 소실은 수정했다. 그 시도는 `diagnostic-invalid-adapter-trial/INVALID-RUN.json`으로 무효 표시해 점수에서 제외했다. 프롬프트·태스크·episode는 바꾸지 않았다.
-- 온라인 수집은 12개 공식 판정과 completed 요약을 모두 저장했지만 외부 실행 래퍼의 종료 코드는 143이었다. 종료 원인은 확정하지 못했다. 저장 자료 전체 검증과 완료 결과 재사용 명령은 0으로 종료했으며 사례 누락은 없었다. `execution-status.json`에 구분해 기록했다.
-- 앱 스냅샷 24개를 호스트 tar/checksum으로 보존하고, AVD 시작 시 공식 경로로 복원한다. 재부팅 후 복원 검사를 통과했다. SMS/VLC의 추가 초기화 경고는 환경 로그에 남아 있으며 이번 12개 태스크에 사용하지 않았다.
-- [GPU 제한](gpu-policy.md) · [환경 설치](gui-benchmarks.md) · [문서 목차](../README.md)
+- [Full results JSON](../../artifacts/gemma-baseline-20261130/results.json) · [Fixed evaluation settings](../../artifacts/gemma-baseline-20261130/evaluation-config.json)
+- [AndroidWorld original run](../../artifacts/gemma-baseline-20261130/androidworld-run.log) · [Tasks/seed/goals](../../artifacts/gemma-baseline-20261130/androidworld/selection.json)
+- [AndroidControl summary](../../artifacts/gemma-baseline-20261130/androidcontrol/summary.json) · [Fixed episode IDs](../../artifacts/gemma-baseline-20261130/androidcontrol/selection.json)
+- Each `androidworld/<task>/<step>.json` and `androidcontrol/steps/<high|low>/<episode>/<step>.json` stores the observation, the actual system/user prompts, raw output, the validated decision, and retry, timing, and GPU information. The PNG of the same name is the screen at that time.
+- A missing regex provider and a lost snapshot found during the initial connection diagnosis were fixed. That attempt is marked invalid as `diagnostic-invalid-adapter-trial/INVALID-RUN.json` and excluded from the score. Prompts, tasks, and episodes were not changed.
+- Online collection saved all 12 official judgments and the completed summary, but the external execution wrapper's exit code was 143. The cause of that exit was not established. Full verification of the saved material and the command that reuses completed results exited 0, and no cases were missing. The distinction is recorded in `execution-status.json`.
+- Twenty-four app snapshots were preserved on the host as tar/checksums and restored through the official path when the AVD starts. The post-reboot restore check passed. Extra initialization warnings for SMS/VLC remain in the environment log and were not used by these 12 tasks.
+- [GPU limits](gpu-policy.md) · [Environment setup](gui-benchmarks.md) · [Document index](../README.md)
 
 ```bash
-# 터미널 1: GPU 7만 노출하는 추론 서버 (이미 상주 중이면 생략)
+# Terminal 1: inference server that exposes only GPU 7 (skip if it is already resident)
 python3 scripts/start-gemma-benchmark.py --gpu 7
-# 터미널 2: 같은 설정은 완료된 case를 재사용; 변경 실험은 새 출력 디렉터리 사용
+# Terminal 2: the same settings reuse completed cases; a changed experiment uses a new output directory
 python3 scripts/gui-benchmarks.py start
 python3 scripts/gui-benchmarks.py exec -- python benchmarks/run_gemma_benchmarks.py --output artifacts/gemma-baseline-20261130
 python3 scripts/report-gemma-benchmarks.py
 ```
 
-[AndroidControl 행동 동등성 원문](https://arxiv.org/html/2406.03679v1#A4.SS3) · [LiteRT Linux GPU 경로](https://developers.google.com/edge/litert/next/gpu)
+[AndroidControl action-equivalence source](https://arxiv.org/html/2406.03679v1#A4.SS3) · [LiteRT Linux GPU path](https://developers.google.com/edge/litert/next/gpu)

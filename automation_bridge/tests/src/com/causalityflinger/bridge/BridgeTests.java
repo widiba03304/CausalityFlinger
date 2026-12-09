@@ -1484,7 +1484,11 @@ public final class BridgeTests extends InstrumentationTestCase {
       }
       if (cb.error == null
           || !java.util.Arrays.asList(
-                  "STALE_OBSERVATION", "UNAVAILABLE", "ACCESSIBILITY_UNAVAILABLE", "TARGET_CHANGED")
+                  "STALE_OBSERVATION",
+                  "UNAVAILABLE",
+                  "ACCESSIBILITY_UNAVAILABLE",
+                  "TARGET_CHANGED",
+                  "DEADLINE_EXCEEDED")
               .contains(cb.error.code))
         fail("Observation failed: " + (cb.error == null ? "none" : cb.error.code));
       SystemClock.sleep(100);

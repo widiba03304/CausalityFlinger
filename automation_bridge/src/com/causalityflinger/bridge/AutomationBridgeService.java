@@ -34,10 +34,6 @@ import org.json.JSONObject;
 public final class AutomationBridgeService extends Service {
   static final long PREVIEW_DWELL_MS = 240;
   private static final String PERMISSION = "com.causalityflinger.permission.AUTOMATE_UI";
-  private static final Set<String> ACTIONS =
-      new HashSet<>(Arrays.asList("TAP", "LONG_PRESS", "SWIPE", "KEY", "BACK", "CLICK_ELEMENT"));
-  private static final Set<Integer> KEYS =
-      new HashSet<>(Arrays.asList(4, 19, 20, 21, 22, 23, 61, 66, 67, 111, 112, 122, 123));
 
   private HandlerThread thread;
   private Handler worker;
@@ -171,7 +167,7 @@ public final class AutomationBridgeService extends Service {
           BridgeInfo i = new BridgeInfo();
           i.protocolVersion = "0.2";
           i.servicePid = Process.myPid();
-          i.supportedActions = ACTIONS.toArray(new String[0]);
+          i.supportedActions = ActionKind.NAMES.toArray(new String[0]);
           i.capturesExcludeOverlay = true;
           i.unsupportedActions =
               new String[] {"TYPE_TEXT", "PINCH", "DRAG", "DOUBLE_TAP", "SCROLL"};
@@ -426,7 +422,7 @@ public final class AutomationBridgeService extends Service {
     return s != null && s.matches("[A-Za-z0-9][A-Za-z0-9._:-]{0,127}");
   }
 
-  private static final class Failure extends Exception {
+  static final class Failure extends Exception {
     final String code;
 
     Failure(String code) {
@@ -587,7 +583,8 @@ public final class AutomationBridgeService extends Service {
 
   private ForegroundState validate(ActionRequest r, JSONObject session) throws Exception {
     readyUser();
-    if (!ACTIONS.contains(r.type)) {
+    ActionKind kind = ActionKind.from(r.type);
+    if (kind == null) {
       throw new Failure("UNSUPPORTED");
     }
     if (r.displayId != 0
@@ -603,24 +600,24 @@ public final class AutomationBridgeService extends Service {
         .contains(r.expectedPackage)) {
       throw new Failure("PERMISSION_DENIED");
     }
-    if ("CLICK_ELEMENT".equals(r.type) && !id(r.elementId)) {
+    if (kind == ActionKind.CLICK_ELEMENT && !id(r.elementId)) {
       throw new Failure("INVALID_ARGUMENT");
     }
-    if (!"KEY".equals(r.type) && !"BACK".equals(r.type)) {
-      if ((!"CLICK_ELEMENT".equals(r.type) && !point(r.x, r.y, r.width, r.height))
-          || ("SWIPE".equals(r.type) && !point(r.x2, r.y2, r.width, r.height))) {
+    if (!kind.isKey()) {
+      if ((kind != ActionKind.CLICK_ELEMENT && !point(r.x, r.y, r.width, r.height))
+          || (kind == ActionKind.SWIPE && !point(r.x2, r.y2, r.width, r.height))) {
         throw new Failure("INVALID_ARGUMENT");
       }
       if (r.durationMs < 1
           || r.durationMs > 2000
-          || ("LONG_PRESS".equals(r.type) && r.durationMs < 500)) {
+          || (kind == ActionKind.LONG_PRESS && r.durationMs < 500)) {
         throw new Failure("INVALID_ARGUMENT");
       }
-      if (("TAP".equals(r.type) || "CLICK_ELEMENT".equals(r.type)) && r.durationMs > 250) {
+      if ((kind == ActionKind.TAP || kind == ActionKind.CLICK_ELEMENT) && r.durationMs > 250) {
         throw new Failure("INVALID_ARGUMENT");
       }
     }
-    if ("KEY".equals(r.type) && !KEYS.contains(r.keyCode)) {
+    if (kind == ActionKind.KEY && !ActionKind.KEY_CODES.contains(r.keyCode)) {
       throw new Failure("UNSUPPORTED");
     }
     ForegroundState f = platform.foreground();
@@ -676,12 +673,10 @@ public final class AutomationBridgeService extends Service {
   private void execute(ActionRequest r, IBridgeListener listener, int uid, long submitted) {
     ActionResult result = null;
     boolean reserved = false;
-    boolean down = false;
     boolean previewed = false;
-    long downTime = 0;
     int target = -1;
-    float lastX = 0;
-    float lastY = 0;
+    ActionKind kind = null;
+    InputPlayback.Outcome playback = new InputPlayback.Outcome();
     try {
       if (r == null
           || !id(r.requestId)
@@ -714,7 +709,8 @@ public final class AutomationBridgeService extends Service {
       reply(() -> listener.onAccepted(accepted));
       ForegroundState foreground = validate(r, s);
       target = foreground.uid;
-      if ("CLICK_ELEMENT".equals(r.type)) {
+      kind = ActionKind.from(r.type);
+      if (kind == ActionKind.CLICK_ELEMENT) {
         float[] point = elements.resolve(uid, r, foreground);
         r.x = point[0];
         r.y = point[1];
@@ -732,15 +728,13 @@ public final class AutomationBridgeService extends Service {
       if (SystemClock.elapsedRealtime() >= deadline) {
         throw new Failure("DEADLINE_EXCEEDED");
       }
-      boolean key = "KEY".equals(r.type) || "BACK".equals(r.type);
-      int keyCode = "BACK".equals(r.type) ? KeyEvent.KEYCODE_BACK : r.keyCode;
-      if (!key) {
+      if (kind.needsPreview()) {
         previewed = true;
         awaitPreview(r, uid, deadline);
         // Recheck foreground/task/geometry after the visible pre-click pause.
         ForegroundState current = validate(r, s);
         target = current.uid;
-        if ("CLICK_ELEMENT".equals(r.type)) {
+        if (kind == ActionKind.CLICK_ELEMENT) {
           float[] point = elements.resolve(uid, r, current);
           if (Math.abs(point[0] - r.x) > .5f || Math.abs(point[1] - r.y) > .5f) {
             throw new Failure("STALE_ELEMENT");
@@ -757,64 +751,41 @@ public final class AutomationBridgeService extends Service {
       result.startedMonotonicNs = System.nanoTime();
       ledger.update(result);
       BridgeTrace.event("action", r.sessionId, r.actionId, "DISPATCHING", r.x, r.y);
-      downTime = SystemClock.uptimeMillis();
-      lastX = r.x;
-      lastY = r.y;
-      boolean injected =
-          key
-              ? platform.key(KeyEvent.ACTION_DOWN, keyCode, downTime, target)
-              : platform.motion(MotionEvent.ACTION_DOWN, r.x, r.y, downTime, target);
-      if (!injected) {
-        throw new Failure("EXECUTION_UNKNOWN");
-      }
-      down = true;
-      result.injectedEvents++;
-      elements.invalidate(r.sessionId);
-      BridgeTrace.event("action", r.sessionId, r.actionId, "DOWN_ACCEPTED", r.x, r.y);
-      // Publish immediately after accepted DOWN; fsync must not delay visual feedback.
-      visualizer.publish(r, "INPUT_STARTED");
-      result.dispatchState = "DISPATCHED";
-      result.state = "DISPATCHED";
-      ledger.update(result);
-      int duration = key ? 50 : r.durationMs;
-      long end = SystemClock.uptimeMillis() + duration;
-      while (SystemClock.uptimeMillis() < end) {
-        if (stopping || cancelled.contains(uid + ":" + r.sessionId)) {
-          throw new Failure("CANCELLED");
-        }
-        if (SystemClock.elapsedRealtime() >= deadline) {
-          throw new Failure("DEADLINE_EXCEEDED");
-        }
-        readyUser();
-        if ("SWIPE".equals(r.type)) {
-          float progress = Math.min(1, (SystemClock.uptimeMillis() - downTime) / (float) duration);
-          float x = r.x + (r.x2 - r.x) * progress;
-          float y = r.y + (r.y2 - r.y) * progress;
-          if (!platform.motion(MotionEvent.ACTION_MOVE, x, y, downTime, target)) {
-            throw new Failure("EXECUTION_UNKNOWN");
-          }
-          result.injectedEvents++;
-          lastX = x;
-          lastY = y;
-          visualizer.moved(r, x, y);
-          BridgeTrace.event("action", r.sessionId, r.actionId, "MOVE_ACCEPTED", x, y);
-        }
-        SystemClock.sleep(Math.min(16, Math.max(1, end - SystemClock.uptimeMillis())));
-      }
-      boolean up =
-          key
-              ? platform.key(KeyEvent.ACTION_UP, keyCode, downTime, target)
-              : platform.motion(
-                  MotionEvent.ACTION_UP,
-                  "SWIPE".equals(r.type) ? r.x2 : r.x,
-                  "SWIPE".equals(r.type) ? r.y2 : r.y,
-                  downTime,
-                  target);
-      if (!up) {
-        throw new Failure("EXECUTION_UNKNOWN");
-      }
-      down = false;
-      result.injectedEvents++;
+      ActionResult live = result;
+      InputPlayback.run(
+          kind,
+          r,
+          platform,
+          target,
+          playback,
+          () -> {
+            if (stopping || cancelled.contains(uid + ":" + r.sessionId)) {
+              throw new Failure("CANCELLED");
+            }
+            if (SystemClock.elapsedRealtime() >= deadline) {
+              throw new Failure("DEADLINE_EXCEEDED");
+            }
+            readyUser();
+          },
+          new InputPlayback.Progress() {
+            @Override
+            public void onDownAccepted(float x, float y) throws Exception {
+              elements.invalidate(r.sessionId);
+              BridgeTrace.event("action", r.sessionId, r.actionId, "DOWN_ACCEPTED", x, y);
+              // Publish immediately after accepted DOWN; fsync must not delay visual feedback.
+              visualizer.publish(r, "INPUT_STARTED");
+              live.dispatchState = "DISPATCHED";
+              live.state = "DISPATCHED";
+              ledger.update(live);
+            }
+
+            @Override
+            public void onMoveAccepted(float x, float y) {
+              visualizer.moved(r, x, y);
+              BridgeTrace.event("action", r.sessionId, r.actionId, "MOVE_ACCEPTED", x, y);
+            }
+          });
+      result.injectedEvents = playback.injectedEvents;
       result.state = "COMPLETED";
       visualizer.publish(r, "INPUT_FINISHED");
     } catch (ElementRegistry.Problem e) {
@@ -852,13 +823,20 @@ public final class AutomationBridgeService extends Service {
               ? "REJECTED"
               : "EXECUTION_UNKNOWN";
     } finally {
-      if (down && r != null) {
+      if (result != null) {
+        result.injectedEvents = Math.max(result.injectedEvents, playback.injectedEvents);
+      }
+      if (playback.downActive && r != null && kind != null) {
         try {
-          if ("KEY".equals(r.type) || "BACK".equals(r.type)) {
-            platform.key(
-                KeyEvent.ACTION_UP, "BACK".equals(r.type) ? 4 : r.keyCode, downTime, target);
+          if (kind.isKey()) {
+            platform.key(KeyEvent.ACTION_UP, kind.keyCode(r), playback.downTime, target);
           } else {
-            platform.motion(MotionEvent.ACTION_CANCEL, lastX, lastY, downTime, target);
+            platform.motion(
+                MotionEvent.ACTION_CANCEL,
+                playback.lastX,
+                playback.lastY,
+                playback.downTime,
+                target);
           }
         } catch (Exception ignored) {
         }

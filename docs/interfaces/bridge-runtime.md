@@ -64,6 +64,8 @@ The whole request wait is included in the action budget, and the input wait queu
 | SWIPE | Start and end coordinates, at most 2,000 ms, with move events and the endpoint delivered |
 | KEY / BACK | An Android key on the allowlist. An arbitrary KEY code and HOME are not supported |
 | CLICK_ELEMENT | The Bridge revalidates an element ID from the current observation, computes the position, and performs a real tap. Coordinates from the model or the request are ignored |
+
+ActionType → `MotionEvent` / `KeyEvent` sequences are defined in [`InputPlayback`](../../automation_bridge/src/com/causalityflinger/bridge/InputPlayback.java) (`POINTER_HOLD` / `POINTER_SWIPE` / `KEY_STROKE`). Classification is [`ActionKind`](../../automation_bridge/src/com/causalityflinger/bridge/ActionKind.java).
 | UI_TREE | Supported on observe. Returns a limited accessibility tree of the active window together with a PNG |
 | TYPE_TEXT / PINCH / DRAG / DOUBLE_TAP / a separate SCROLL | Not implemented, UNSUPPORTED |
 
